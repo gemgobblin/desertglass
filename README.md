@@ -21,6 +21,8 @@ Time usually disappears in the gaps between tasks: the quick phone check, the ha
 
 ### Day
 - **Day strip** from when your day started until now, with lost time shown as hatched gray gaps.
+- **Blocks timeline:** a calendar-style view of your day. Drag a block to move it, or drag its top or bottom edge to change the length (on a phone, press and hold first). Blocks snap to their neighbours' edges, and every move can be undone. A **List** view is also available.
+- **Google Calendar events** (GitHub version) show as dashed blocks beside your timeline. Tap one to log it as time. It's read-only, so your calendar is never changed.
 - **Tap a gap to fill it in.** You can fill just the part you remember.
 - **Tap any block to edit it:** task, times, focus mode, reason and cause.
 - **Totals by task, subcategory or category**, plus switches per hour, longest focus stretch, and focus vs. multitasking time.
@@ -74,17 +76,18 @@ Open the GitHub Pages link in your browser, then use **Add to Home Screen**. It 
 2. Go to **APIs & Services → Credentials** and open your **OAuth 2.0 Client ID** (type: Web application).
 3. Under **Authorized JavaScript origins**, add `https://<username>.github.io` and save.
 4. If the OAuth consent screen is in *Testing*, make sure your Google account is listed as a test user.
-5. Copy the client ID. Either paste it into `GOOGLE_CLIENT_ID` near the top of the Drive sync section in `index.html` (then every device has it), or enter it in **Settings → Sync & backup** on each device.
-6. Tap **Connect Google Drive** and sign in.
+5. For calendar events, also enable the **Google Calendar API** in the same project (APIs & Services → Library). If the consent screen lists scopes, add `calendar.readonly`.
+6. Copy the client ID. Either paste it into `GOOGLE_CLIENT_ID` near the top of the Drive sync section in `index.html` (then every device has it), or enter it in **Settings → Sync & backup** on each device.
+7. Tap **Connect Google Drive** and sign in. For calendar events, turn on **Settings → Google Calendar** and choose your calendars.
 
 The app only asks for the `drive.file` permission, which means it can see only the files it created itself, not the rest of your Drive.
 
 ## Tech
 
-One self-contained `index.html` file: plain HTML, CSS and JavaScript, with no build step and no dependencies. The only outside resource is the Archivo font from Google Fonts.
+`index.html` plus icon files (`icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) and `manifest.webmanifest`, so the home-screen app gets its name and pixel hourglass icon. The app itself is plain HTML, CSS and JavaScript, with no build step and no dependencies. The only outside resource is the Archivo font from Google Fonts.
 
 ## Deploy
 
-1. Upload `index.html` (and this README) to a public repo.
+1. Upload `index.html`, the icon files, `manifest.webmanifest` and this README to a public repo.
 2. Go to **Settings → Pages → Branch: main, / (root) → Save**.
 3. The app will be live at `https://<username>.github.io/<repo>/`.

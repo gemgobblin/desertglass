@@ -2,6 +2,11 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Desert Glass</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#211c33">
+<meta name="apple-mobile-web-app-title" content="Desert Glass">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
 <style>
@@ -105,6 +110,22 @@ h2{font-weight:800;font-stretch:112%;font-size:15px;margin:26px 0 8px;padding-to
 .mnote{margin-top:8px}.mnote[hidden]{display:none}
 .czw{display:grid;gap:8px}.czw[hidden]{display:none}
 .chip.add{border-style:dashed;color:var(--mut)}
+.cal{position:relative;margin:6px 0 4px;user-select:none;-webkit-user-select:none}
+.hr{position:absolute;left:0;right:0;border-top:1px solid var(--line);height:0}.hr span{position:absolute;top:-8px;left:0;font-size:11px;color:var(--mut);background:var(--bg);padding-right:4px;white-space:nowrap}
+.cgap,.blk{position:absolute;left:3.6em;right:calc(var(--rw) + 4px)}
+.cgap{border-radius:8px;background:repeating-linear-gradient(135deg,var(--hat) 0 4px,transparent 4px 8px);border:1px dashed var(--red);color:var(--red);font-size:12px;font-weight:600;text-align:left;padding:2px 8px;overflow:hidden}
+.cgap span{background:var(--bg);padding:0 4px;border-radius:4px}
+.blk{left:calc(3.6em + (100% - 3.6em - var(--rw) - 4px) / var(--n) * var(--i));right:auto;width:calc((100% - 3.6em - var(--rw) - 4px) / var(--n) - 2px);background:color-mix(in srgb,var(--c) 22%,var(--bg));border-left:4px solid var(--c);border-radius:8px;padding:4px 8px;overflow:hidden;touch-action:pan-y;cursor:grab;z-index:1;transition:box-shadow .15s,transform .15s}
+.blk.ov{outline:1px dashed var(--red);outline-offset:-1px}
+.blk.lift{z-index:3;box-shadow:0 10px 24px rgba(0,0,0,.35);transform:scale(1.02);cursor:grabbing}
+.blk.run{background:color-mix(in srgb,var(--c) 35%,var(--bg));cursor:default}
+.bn{font-weight:700;font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bt{font-size:12px;color:var(--mut);white-space:nowrap}
+.blk.sm{display:flex;gap:8px;align-items:center;padding-block:0}.blk.sm .bt{display:none}
+.hT,.hB{position:absolute;left:0;right:0;height:14px;touch-action:none;cursor:ns-resize;z-index:2}.hT{top:0}.hB{bottom:0}
+.hB::after{content:"";position:absolute;left:50%;bottom:3px;width:28px;height:4px;margin-left:-14px;border-radius:2px;background:var(--c);opacity:.7}
+.cev{position:absolute;right:0;width:calc(var(--rw) - 2px);border:1.5px dashed var(--glass);border-radius:8px;background:var(--glass2);text-align:left;padding:3px 6px;overflow:hidden;font-size:12px;display:grid;align-content:start}
+.cev b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cev span{color:var(--mut)}
+.nowl{position:absolute;left:3.2em;right:0;border-top:2px solid var(--red);z-index:4;pointer-events:none}.nowl::before{content:"";position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--red)}
 .sync{font-size:12px;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:0 10px;min-height:32px;white-space:nowrap}.sync.bad{color:var(--red);border-color:var(--red)}
 .newt{display:grid;gap:8px;padding:12px;background:var(--soft);border-radius:12px}.newt[hidden],#ncn[hidden]{display:none}
 .cathd{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-height:44px;margin-top:6px;border-bottom:2px solid var(--c);font-weight:800;font-stretch:112%;font-size:15px;text-align:left}
@@ -173,15 +194,15 @@ const dayOf=k=>days[k]||{wake:null,entries:[]};
 /* ---------- Google Drive sync (used when hosted outside Claude, e.g. GitHub Pages) ---------- */
 const GOOGLE_CLIENT_ID=''; // optional: paste your OAuth client ID here, or enter it in Settings on each device
 const GFILE='desert-glass-data.json';
-let gTok=null,gExp=0,gFile=null,gBusy=false,gDirty=false,gT=0,syncTxt='Tap to sync',syncBad=false;
+let gTokFor='',gTok=null,gExp=0,gFile=null,gBusy=false,gDirty=false,gT=0,syncTxt='Tap to sync',syncBad=false;
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}};
 const gcid=()=>GOOGLE_CLIENT_ID||ls('ta:gcid')||'';
 const gOn=()=>mode!=='db'&&!!gcid()&&ls('ta:gon')==='1';
 function queueG(){if(!gOn())return;clearTimeout(gT);gT=setTimeout(()=>gSync(false),2500)}
 function setSync(t,bad){syncTxt=t;syncBad=!!bad;const el=document.getElementById('sy');if(el){el.textContent=t;el.classList.toggle('bad',syncBad)}}
 function loadGis(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>rej(new Error('Couldn’t load Google sign-in'));document.head.appendChild(s)})}
-async function gToken(interactive){if(gTok&&Date.now()<gExp-6e4)return gTok;await loadGis();
-  return new Promise((res,rej)=>{const c=google.accounts.oauth2.initTokenClient({client_id:gcid(),scope:'https://www.googleapis.com/auth/drive.file',
+async function gToken(interactive){const want=meta.gcal&&meta.gcal.on?'cal':'drive';if(gTok&&gTokFor!==want)gTok=null;if(gTok&&Date.now()<gExp-6e4)return gTok;gTokFor=want;await loadGis();
+  return new Promise((res,rej)=>{const c=google.accounts.oauth2.initTokenClient({client_id:gcid(),scope:'https://www.googleapis.com/auth/drive.file'+(meta.gcal&&meta.gcal.on?' https://www.googleapis.com/auth/calendar.readonly':''),include_granted_scopes:true,
     callback:r=>{if(r.error)return rej(r);gTok=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1e3;ls('ta:gon','1');res(gTok)},error_callback:rej});
     c.requestAccessToken({prompt:interactive?'':'none'})})}
 function allLocal(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k==='ta:meta'||k.startsWith('ta:d-')){try{o[k.slice(3)]=JSON.parse(localStorage.getItem(k))}catch(e){}}}}catch(e){}return o}
@@ -203,6 +224,71 @@ async function gSync(interactive){
   }catch(e){if(e&&e.status===401||/40[13]/.test(String(e&&e.message)))gTok=null;setSync(interactive?'Sync failed — tap to retry':'Tap to sync',true)}
   gBusy=false;if(gDirty){gDirty=false;setTimeout(()=>gSync(false),1500)}
 }
+
+/* ---------- Google Calendar events (read-only) ---------- */
+const gEvents={},gEvLoading={};
+const gcalOn=()=>mode!=='db'&&!!gcid()&&!!(meta.gcal&&meta.gcal.on);
+async function gapi(url){const t=await gToken(false);const r=await fetch(url,{headers:{Authorization:'Bearer '+t}});if(r.status===401){gTok=null;throw new Error('401')}if(!r.ok)throw new Error(String(r.status));return r.json()}
+async function loadEvents(k){if(!gcalOn()||gEvLoading[k])return;gEvLoading[k]=1;
+  try{const b=fromKey(k),a=b.toISOString(),z=new Date(b.getTime()+864e5).toISOString(),ids=(meta.gcal.ids&&meta.gcal.ids.length)?meta.gcal.ids:['primary'];const out=[];
+    await Promise.all(ids.map(async id=>{const j=await gapi(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(id)}/events?singleEvents=true&orderBy=startTime&timeMin=${encodeURIComponent(a)}&timeMax=${encodeURIComponent(z)}&maxResults=100`);
+      (j.items||[]).forEach(ev=>{if(!ev.start||!ev.start.dateTime||ev.status==='cancelled')return;out.push({id:ev.id,n:ev.summary||'(No title)',s:Date.parse(ev.start.dateTime),e:Date.parse(ev.end.dateTime)})})}));
+    gEvents[k]=out.sort((x,y)=>x.s-y.s)}catch(e){gEvents[k]=gEvents[k]||[];gEvLoading[k]=0;return}
+  if(view==='day'&&dayKey===k&&sheet.hidden&&!drag)render()}
+async function listCalendars(){const j=await gapi('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader');return(j.items||[]).map(c=>({id:c.id,n:c.summaryOverride||c.summary,c:c.backgroundColor,p:!!c.primary}))}
+
+/* ---------- drag & drop day timeline ---------- */
+let dayMode=ls('ta:dm')||'cal',drag=null;
+const PPM=1.3;
+function lanes(list){const out=new Map();let cl=[],end=-1;
+  const flush=()=>{const L=[];cl.forEach(x=>{let i=L.findIndex(e=>e<=x.s);if(i<0){i=L.length;L.push(0)}L[i]=x.e;out.set(x,{i,n:0})});cl.forEach(x=>out.get(x).n=L.length);cl=[]};
+  list.forEach(x=>{if(x.s>=end&&cl.length)flush();cl.push(x);end=Math.max(end,x.e)});if(cl.length)flush();return out}
+function calHtml(k,st){
+  const base=fromKey(k).getTime(),isT=k===today(),evs=gcalOn()?(gEvents[k]||[]):[];
+  const s0=Math.min(st.start,...evs.map(e=>e.s)),e0=Math.max(st.end,...evs.map(e=>e.e));
+  const h0=Math.max(0,Math.floor((s0-base)/36e5)),h1=Math.min(24,Math.max(h0+1,Math.ceil((e0-base)/36e5)+(isT?1:0)));
+  const T0=base+h0*36e5,y=ms=>(ms-T0)/6e4*PPM,H=(h1-h0)*60*PPM,right=evs.length?'30%':'0px';
+  let h=`<div class="cal" id="cal" data-k="${k}" data-t0="${T0}" style="height:${H}px;--rw:${right}">`;
+  for(let i=h0;i<=h1;i++)h+=`<div class="hr" style="top:${(i-h0)*60*PPM}px"><span>${i===24?'12 am':(i%12||12)+(i<12?' am':' pm')}</span></div>`;
+  st.out.filter(x=>x.gap).forEach(x=>{h+=`<button class="cgap" data-act="fill" data-s="${x.s}" data-e="${x.e}" style="top:${y(x.s)}px;height:${Math.max(18,y(x.e)-y(x.s))}px"><span>Unaccounted · ${dur(x.e-x.s)} · tap to fill</span></button>`});
+  const L=lanes(st.list);
+  st.list.forEach(x=>{const ln=L.get(x),ht=Math.max(22,y(x.e)-y(x.s));
+    h+=`<div class="blk${x.run?' run':''}${ln.n>1?' ov':''}${ht<44?' sm':''}" data-id="${x.id}" style="top:${y(x.s)}px;height:${ht}px;--i:${ln.i};--n:${ln.n};--c:${tc(x.t)}">${x.run?'':'<div class="hT" aria-hidden="true"></div>'}<div class="bn">${esc(tn(x.t))}${x.m==='multi'?' ⇄':''}</div><div class="bt">${hm(x.s)}–${x.run?'now':hm(x.e)} · ${dur(x.e-x.s)}</div>${x.run?'':'<div class="hB" aria-hidden="true"></div>'}</div>`});
+  evs.forEach(ev=>{h+=`<button class="cev" data-act="logev" data-s="${ev.s}" data-e="${ev.e}" data-n="${esc(ev.n)}" style="top:${y(ev.s)}px;height:${Math.max(22,y(ev.e)-y(ev.s))}px"><b>${esc(ev.n)}</b><span>${hm(ev.s)}</span></button>`});
+  if(isT)h+=`<div class="nowl" style="top:${y(Date.now())}px"></div>`;
+  return h+'</div>';
+}
+function bindCal(){const cal=document.getElementById('cal');if(!cal)return;const k=cal.dataset.k,base=fromKey(k).getTime();
+  const fmt=(b,s,e)=>{const t=b.querySelector('.bt');if(t)t.textContent=`${hm(s)}–${hm(e)} · ${dur(e-s)}`};
+  cal.addEventListener('pointerdown',e=>{const b=e.target.closest('.blk');if(!b||b.classList.contains('run'))return;
+    const en=dayOf(k).entries.find(x=>x.id===b.dataset.id);if(!en)return;
+    const kind=e.target.closest('.hT')?'top':e.target.closest('.hB')?'bot':'move',mouse=e.pointerType==='mouse';
+    drag={b,k,kind,id:en.id,s0:en.s,e0:en.e,s:en.s,e:en.e,y0:e.clientY,active:kind!=='move',mouse,moved:false,timer:0};
+    try{b.setPointerCapture(e.pointerId)}catch(_){}
+    if(drag.active)b.classList.add('lift');
+    else if(!mouse)drag.timer=setTimeout(()=>{if(drag&&!drag.moved){drag.active=true;b.classList.add('lift');try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}}},280)});
+  cal.addEventListener('pointermove',e=>{if(!drag)return;const dy=e.clientY-drag.y0;
+    if(!drag.active){if(drag.mouse&&Math.abs(dy)>4){drag.active=true;drag.b.classList.add('lift')}else{if(Math.abs(dy)>8){clearTimeout(drag.timer);drag=null}return}}
+    if(Math.abs(dy)>3)drag.moved=true;const dm=Math.round(dy/PPM/5)*5*6e4,lim=k===today()?Date.now():base+864e5;
+    let s=drag.s0,en=drag.e0;
+    if(drag.kind==='move'){s+=dm;en+=dm;if(s<base){en+=base-s;s=base}if(en>lim){s-=en-lim;en=lim}}
+    else if(drag.kind==='top')s=Math.min(Math.max(base,s+dm),en-5*6e4);
+    else en=Math.max(Math.min(lim,en+dm),s+5*6e4);
+    drag.s=s;drag.e=en;const T0=+cal.dataset.t0;drag.b.style.top=(s-T0)/6e4*PPM+'px';drag.b.style.height=Math.max(22,(en-s)/6e4*PPM)+'px';fmt(drag.b,s,en)});
+  const end=async e=>{if(!drag)return;const d=drag;drag=null;clearTimeout(d.timer);d.b.classList.remove('lift');
+    if(e.type==='pointercancel'){render();return}
+    if(!d.moved){if(!d.active||d.kind==='move')editEntry(k,d.id);else render();return}
+    const day=await getDay(k),en=day.entries.find(x=>x.id===d.id);if(!en)return render();
+    const snap=8*6e4,edges=[];day.entries.forEach(o=>{if(o.id!==d.id)edges.push(o.s,o.e)});if(day.wake!=null)edges.push(base+day.wake*6e4);if(k===today()&&meta.running)edges.push(meta.running.s);
+    const near=v=>edges.reduce((b,x)=>Math.abs(x-v)<snap&&(b==null||Math.abs(x-v)<Math.abs(b-v))?x:b,null);
+    let s=d.s,t=d.e;
+    if(d.kind==='move'){const a=near(s),z=near(t);if(a!=null&&(z==null||Math.abs(a-s)<=Math.abs(z-t))){t+=a-s;s=a}else if(z!=null){s+=z-t;t=z}}
+    else if(d.kind==='top'){const a=near(s);if(a!=null&&a<t-5*6e4)s=a}else{const z=near(t);if(z!=null&&z>s+5*6e4)t=z}
+    undo={meta:clone(meta),k,day:clone(day)};en.s=s;en.e=t;day.entries.sort((a,b)=>a.s-b.s);saveDay(k);render();
+    showToast(`<span>Moved <b>${esc(tn(en.t))}</b> to ${hm(s)}–${hm(t)}.</span><div class="row"><button data-r="undo">Undo</button></div>`)};
+  cal.addEventListener('pointerup',end);cal.addEventListener('pointercancel',end);
+}
+document.addEventListener('touchmove',e=>{if(drag&&drag.active)e.preventDefault()},{passive:false});
 
 /* ---------- tasks ---------- */
 const task=id=>meta.tasks.find(t=>t.id===id);
@@ -326,7 +412,7 @@ function causeSheet(k,id,moment){const d=dayOf(k),e=d.entries.find(x=>x.id===id)
 const modeSeg=m=>`<div class="seg" id="mseg">${Object.entries(MODES).map(([v,l])=>`<button type="button" data-m="${v}" class="${m===v?'on':''}">${l}</button>`).join('')}</div>`;
 function editEntry(k,id,pre){
   const d=dayOf(k),e=id?d.entries.find(x=>x.id===id):pre;if(!e)return;let sel=e.t||null,fm=e.m;
-  openSheet(`<h3>${id?'Edit block':'What were you doing?'}</h3>${chips(sel,e.t)}
+  openSheet(`<h3>${id?'Edit block':e.title?'Log “'+esc(e.title)+'”':'What were you doing?'}</h3>${chips(sel,e.t)}
   <div class="two"><label>From<input type="time" id="fs" value="${tv(e.s)}"></label><label>To<input type="time" id="fe" value="${tv(e.e)}"></label></div>
   ${id?'':'<p class="note">Fill just part of the gap if you only remember some of it — the rest stays gray.</p>'}
   ${modeSeg(fm)}<input type="text" id="mn" class="mnote" value="${esc(e.mn||'')}" placeholder="Multitasking with what? e.g. TV + email"${fm==='multi'?'':' hidden'}>
@@ -388,6 +474,11 @@ For Me
   <div class="chips" id="zr">${rowsZ()}</div><div class="trow" style="grid-template-columns:minmax(0,1fr) auto"><input type="text" id="zn" placeholder="Add a cause, e.g. Kids"><button class="ghost" id="addz">Add</button></div>
   <div class="sh">Check-ins</div>
   <label>Ask “still on it?” after<select id="ci">${[15,30,45,60,90,0].map(v=>`<option value="${v}"${meta.checkin===v?' selected':''}>${v?v+' minutes':'Never'}</option>`).join('')}</select></label>
+  <div class="sh">Google Calendar</div>
+  ${mode==='db'?'<p class="note">Calendar events show up in the GitHub version of Desert Glass, which can sign in to Google.</p>':`
+  <label class="ck"><input type="checkbox" id="gco"${meta.gcal&&meta.gcal.on?' checked':''}> Show my calendar events on the Day timeline</label>
+  <p class="note">This only reads your calendars, never changes them. It uses the same Google client ID as Drive sync, and the Google Calendar API must be enabled in that Cloud project.</p>
+  <button class="ghost" id="gcl" type="button">Choose calendars</button><div id="gcls" class="czw" hidden></div>`}
   <div class="sh">Sync & backup</div>
   ${mode==='db'?'<p class="note">Synced privately to your Claude account — open this page on any device.</p>':`
   <p class="note">Syncs through a file in your Google Drive (<b>${GFILE}</b>), like Citrine. Connect once on each device.</p>
@@ -417,7 +508,16 @@ For Me
     const gcon=p.querySelector('#gcon');if(gcon)gcon.onclick=async()=>{const gi=p.querySelector('#gci');if(gi){const v=gi.value.trim();if(!v){p.querySelector('#gst').textContent='Paste your client ID first.';return}ls('ta:gcid',v)}
       p.querySelector('#gst').textContent='Connecting…';await gSync(true);p.querySelector('#gst').textContent=syncTxt;if(gOn())gcon.textContent='Sync now'};
     const goff=p.querySelector('#goff');if(goff)goff.onclick=()=>{ls('ta:gon',null);gTok=null;gFile=null;setSync('Tap to sync');p.querySelector('#gst').textContent='Disconnected — saving on this device only.';goff.remove();gcon.textContent='Connect Google Drive'};
+    let calIds=meta.gcal&&meta.gcal.ids?meta.gcal.ids.slice():null;
+    const gcl=p.querySelector('#gcl');if(gcl)gcl.onclick=async()=>{const box=p.querySelector('#gcls');box.hidden=false;box.innerHTML='<span class="note">Loading calendars…</span>';
+      const gi=p.querySelector('#gci');if(gi&&gi.value.trim())ls('ta:gcid',gi.value.trim());if(!gcid()){box.innerHTML='<span class="err">Paste your client ID under Sync & backup first.</span>';return}
+      meta.gcal=Object.assign({},meta.gcal,{on:true});p.querySelector('#gco').checked=true;
+      try{await gToken(true);const cs2=await listCalendars();if(!calIds)calIds=cs2.filter(c=>c.p).map(c=>c.id);
+        box.innerHTML=cs2.map(c=>`<label class="ck"><input type="checkbox" data-cal="${esc(c.id)}"${calIds.includes(c.id)?' checked':''}> <i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${/^#[0-9a-f]{3,8}$/i.test(c.c||'')?c.c:'#888'}"></i> ${esc(c.n)}</label>`).join('')||'<span class="note">No calendars found.</span>';
+        box.onchange=()=>{calIds=[...box.querySelectorAll('[data-cal]:checked')].map(i=>i.dataset.cal)}}
+      catch(e){box.innerHTML='<span class="err">Couldn’t reach Google Calendar. Check that the Calendar API is enabled, then try again.</span>'}};
     p.querySelector('#ok').onclick=()=>{const tree=parseOutline(ol.value);
+      const gco=p.querySelector('#gco');if(gco){meta.gcal={on:gco.checked,ids:calIds||[]};Object.keys(gEvents).forEach(x=>delete gEvents[x]);Object.keys(gEvLoading).forEach(x=>delete gEvLoading[x])}
       if(!tree.some(c=>c.kids.length))return p.querySelector('#ser').textContent='Add at least one task (a line starting with a dash).';
       cs.forEach(c=>{const o=meta.cats.find(x=>x.id===c.id);if(o)o.c=c.c});
       applyOutline(tree);meta.catColor=p.querySelector('#cc').checked;meta.causes=cz;meta.checkin=+p.querySelector('#ci').value;
@@ -459,11 +559,14 @@ async function renderDay(){
   if(bits.length)h+=`<p class="sub">${bits.join(' · ')}</p>`;
   const rv=st.list.filter(x=>!x.run&&(x.r==='int'||x.r==='drift')&&!x.cz);
   if(rv.length)h+=`<h2>End-of-day review <span class="sub" style="font-weight:400">— what pulled you away?</span></h2>${rv.map(x=>`<button class="rv" data-act="cause" data-id="${x.id}"><b>${esc(tn(x.t))} · ${hm(x.e)}</b><span>${REASONS[x.r]} — add cause</span></button>`).join('')}`;
-  h+=`<h2>Timeline <span class="sub" style="font-weight:400">— tap a gray gap to fill it</span></h2>${st.out.map(x=>x.gap
+  const tog=`<span class="togl"><button data-act="dm" data-v="cal" class="${dayMode==='cal'?'on':''}">Blocks</button><button data-act="dm" data-v="list" class="${dayMode==='list'?'on':''}">List</button></span>`;
+  if(dayMode==='cal'){if(gcalOn()&&!gEvents[k])loadEvents(k);
+    h+=`<h2>Timeline${tog}</h2><p class="note">Drag a block to move it, or drag its top or bottom edge to change the length. On a phone, press and hold a block first. Tap a block to edit it, or tap a gray gap to fill it.${gcalOn()?' Dashed blocks on the right are calendar events. Tap one to log it.':''}</p>${calHtml(k,st)}`}
+  else h+=`<h2>Timeline${tog}</h2>${st.out.map(x=>x.gap
     ?`<button class="tl gap" data-act="fill" data-s="${x.s}" data-e="${x.e}"><span class="t">${hm(x.s)}</span><span class="bar"></span><span class="nm">Unaccounted<em>tap to fill in</em></span><span class="d">${dur(x.e-x.s)}</span></button>`
-    :`<button class="tl" style="--c:${tc(x.t)}" data-act="${x.run?'editrun':'edit'}" data-id="${x.id}"><span class="t">${hm(x.s)}</span><span class="bar"></span><span class="nm">${esc(tn(x.t))}${x.run?'<em>running now</em>':noteLine(x)?`<em>${noteLine(x)}</em>`:''}</span><span class="d">${dur(x.e-x.s)}</span></button>`).join('')}
-  <div class="row2"><button class="ghost" data-act="add">+ Add a block</button><button class="ghost" data-act="wake">Day start</button></div>`;
-  main.innerHTML=h;
+    :`<button class="tl" style="--c:${tc(x.t)}" data-act="${x.run?'editrun':'edit'}" data-id="${x.id}"><span class="t">${hm(x.s)}</span><span class="bar"></span><span class="nm">${esc(tn(x.t))}${x.run?'<em>running now</em>':noteLine(x)?`<em>${noteLine(x)}</em>`:''}</span><span class="d">${dur(x.e-x.s)}</span></button>`).join('')}`;
+  h+=`<div class="row2"><button class="ghost" data-act="add">+ Add a block</button><button class="ghost" data-act="wake">Day start</button></div>`;
+  main.innerHTML=h;bindCal();
 }
 async function renderWeek(){
   main.innerHTML=`<header class="top"><div><div class="date">Last 7 days</div><div class="sub">Loading…</div></div></header>`;
@@ -505,6 +608,8 @@ main.addEventListener('click',e=>{const sb=e.target.closest('#mseg [data-m]');
   else if(a==='settings')settings();
   else if(a==='cats')settings('cats');
   else if(a==='sync')gSync(true);
+  else if(a==='dm'){dayMode=b.dataset.v;ls('ta:dm',dayMode);render()}
+  else if(a==='logev')editEntry(dayKey,null,{s:+b.dataset.s,e:+b.dataset.e,title:b.dataset.n});
   else if(a==='col'){const c=collapsed(),id=b.dataset.id,i=c.indexOf(id);i<0?c.push(id):c.splice(i,1);ls('ta:col',JSON.stringify(c));render()}
   else if(a==='cause')causeSheet(dayKey,b.dataset.id);
   else if(a==='by'){totBy=b.dataset.v;render()}
