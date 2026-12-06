@@ -217,12 +217,38 @@ const gOn=()=>mode!=='db'&&!!gcid()&&ls('ta:gon')==='1';
 function queueG(){if(!gOn())return;clearTimeout(gT);gT=setTimeout(()=>gSync(false),2500)}
 function setSync(t,bad){syncTxt=t;syncBad=!!bad;const el=document.getElementById('sy');if(el){el.textContent=t;el.classList.toggle('bad',syncBad)}}
 function loadGis(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>rej(new Error('Couldn’t load Google sign-in'));document.head.appendChild(s)})}
-async function gToken(interactive){const want=meta.gcal&&meta.gcal.on?'cal':'drive';if(gTok&&gTokFor!==want)gTok=null;if(gTok&&Date.now()<gExp-6e4)return gTok;gTokFor=want;await loadGis();
+async function gToken(interactive){const want=meta.gcal&&meta.gcal.on?'cal':'drive';
+  if(!gTok){try{const s=JSON.parse(ls('ta:gtok')||'null');if(s&&s.exp>Date.now()+6e4){gTok=s.t;gExp=s.exp;gTokFor=s.f}}catch(e){}}
+  if(gTok&&gTokFor!==want)gTok=null;if(gTok&&Date.now()<gExp-6e4)return gTok;
+  if(!interactive){const e=new Error('needs tap');e.needTap=true;throw e}
+  gTokFor=want;await loadGis();
   return new Promise((res,rej)=>{const c=google.accounts.oauth2.initTokenClient({client_id:gcid(),scope:'https://www.googleapis.com/auth/drive.file'+(meta.gcal&&meta.gcal.on?' https://www.googleapis.com/auth/calendar.readonly':''),include_granted_scopes:true,
-    callback:r=>{if(r.error)return rej(r);gTok=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1e3;ls('ta:gon','1');res(gTok)},error_callback:rej});
-    c.requestAccessToken({prompt:interactive?'':'none'})})}
+    callback:r=>{if(r.error)return rej(r);gTok=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1e3;ls('ta:gtok',JSON.stringify({t:gTok,exp:gExp,f:gTokFor}));ls('ta:gon','1');res(gTok)},error_callback:rej});
+    c.requestAccessToken({prompt:''})})}
 function allLocal(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k==='ta:meta'||k.startsWith('ta:d-')){try{o[k.slice(3)]=JSON.parse(localStorage.getItem(k))}catch(e){}}}}catch(e){}return o}
 function applyLocal(k,v){ls('ta:'+k,JSON.stringify(v));if(k==='meta'){meta=Object.assign(meta,v);migrate()}else if(k.startsWith('d-')&&Array.isArray(v.entries))days[k.slice(2)]=v}
+const sameJ=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function isFresh(m){if(!m||!Array.isArray(m.tasks))return true;if(m.edited)return false;
+  return m.tasks.filter(t=>!t.gen&&!t.del).map(t=>t.n).sort().join('|')===DEF.slice().sort().join('|')}
+function mergeMeta(l,r){const lf=isFresh(l),rf=isFresh(r);let base,other;
+  if(lf!==rf){base=lf?r:l;other=lf?l:r}else{base=(l.u||0)>=(r.u||0)?l:r;other=base===l?r:l}
+  const m=clone(base),oFresh=isFresh(other)&&!isFresh(base),remap={},lc=s=>String(s||'').toLowerCase();
+  m.tasks=m.tasks||[];m.cats=m.cats||[];
+  if(!oFresh)(other.cats||[]).forEach(c=>{if(!m.cats.some(x=>x.id===c.id))m.cats.push(c)});
+  (other.tasks||[]).forEach(t=>{if(m.tasks.some(x=>x.id===t.id))return;
+    if(oFresh){const hit=m.tasks.find(x=>!x.del&&!x.gen&&lc(x.n)===lc(t.n));if(hit){remap[t.id]=hit.id;return}m.tasks.push({...t,del:1});return}
+    m.tasks.push({...t,cat:m.cats.some(c=>c.id===t.cat)?t.cat:undefined})});
+  const ro=other.running,rb=base.running;
+  if(ro&&(!rb?(other.u||0)>(base.u||0):ro.s>rb.s))m.running={...ro,t:remap[ro.t]||ro.t};
+  m.recent=[...(base.recent||[]),...(other.recent||[]).map(id=>remap[id]||id)].filter((x,i,a)=>a.indexOf(x)===i).slice(0,12);
+  m.u=Math.max(l.u||0,r.u||0);if(m.edited||other.edited)m.edited=true;
+  return{m,remap}}
+function mergeDay(a,b){if(!a)return b;if(!b)return a;const nw=(a.u||0)>=(b.u||0)?a:b,od=nw===a?b:a;
+  const gone=[...new Set([...(a.gone||[]),...(b.gone||[])])],map=new Map();
+  (od.entries||[]).forEach(e=>map.set(e.id,e));(nw.entries||[]).forEach(e=>map.set(e.id,e));
+  const d={...od,...nw,gone,entries:[...map.values()].filter(e=>!gone.includes(e.id)).sort((x,y)=>x.s-y.s)};
+  if(d.wake==null&&od.wake!=null)d.wake=od.wake;if(!nw.bed&&od.bed&&!('bed' in nw))d.bed=od.bed;
+  d.u=Math.max(a.u||0,b.u||0);return d}
 async function gSync(interactive){
   if(mode==='db'||!gcid())return;if(gBusy){gDirty=true;return}
   gBusy=true;setSync('Syncing…');
@@ -230,21 +256,26 @@ async function gSync(interactive){
     if(!gFile){const r=await fetch(`${api}/drive/v3/files?q=${encodeURIComponent(`name='${GFILE}' and trashed=false`)}&fields=files(id)&orderBy=modifiedTime desc`,{headers:H});if(!r.ok)throw new Error('list '+r.status);gFile=(await r.json()).files?.[0]?.id||null}
     let remote={};if(gFile){const r=await fetch(`${api}/drive/v3/files/${gFile}?alt=media`,{headers:H});if(r.ok){try{remote=(await r.json()).docs||{}}catch(e){}}}
     const local=allLocal(),merged={...remote};let upR=!gFile,upL=false;
-    for(const k in local){const r=remote[k];if(!r||(local[k].u||0)>(r.u||0)){merged[k]=local[k];upR=true}}
-    for(const k in remote){const l=local[k];if(!l||(remote[k].u||0)>(l.u||0)){applyLocal(k,remote[k]);upL=true}}
+    if(local.meta&&remote.meta){const {m,remap}=mergeMeta(local.meta,remote.meta);
+      if(Object.keys(remap).length)Object.keys(local).forEach(k=>{if(!k.startsWith('d-'))return;let ch=false;(local[k].entries||[]).forEach(e=>{if(remap[e.t]){e.t=remap[e.t];ch=true}});if(ch)local[k].u=Date.now()});
+      if(!sameJ(m,local.meta)){applyLocal('meta',m);upL=true}if(!sameJ(m,remote.meta)){merged.meta=m;upR=true}delete local.meta}
+    else if(local.meta&&!remote.meta){merged.meta=local.meta;upR=true;delete local.meta}
+    for(const k in local){if(k==='meta')continue;const r=remote[k],d=mergeDay(local[k],r);
+      if(!r||!sameJ(d,r)){merged[k]=d;upR=true}if(!sameJ(d,local[k])){applyLocal(k,d);upL=true}}
+    for(const k in remote){if(local[k]||k==='meta'&&!remote.meta)continue;if(k==='meta'){if(!allLocal().meta){applyLocal('meta',remote.meta);upL=true}continue}applyLocal(k,remote[k]);upL=true}
     if(upR){const body=JSON.stringify({v:1,app:'Desert Glass',docs:merged});
       if(gFile){const r=await fetch(`${api}/upload/drive/v3/files/${gFile}?uploadType=media`,{method:'PATCH',headers:{...H,'Content-Type':'application/json'},body});if(!r.ok)throw new Error('save '+r.status)}
       else{const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name:GFILE,mimeType:'application/json'})],{type:'application/json'}));fd.append('file',new Blob([body],{type:'application/json'}));
         const r=await fetch(`${api}/upload/drive/v3/files?uploadType=multipart&fields=id`,{method:'POST',headers:H,body:fd});if(!r.ok)throw new Error('create '+r.status);gFile=(await r.json()).id}}
     setSync('Synced '+hm(Date.now()));if(upL&&sheet.hidden)render();
-  }catch(e){if(e&&e.status===401||/40[13]/.test(String(e&&e.message)))gTok=null;setSync(interactive?'Sync failed — tap to retry':'Tap to sync',true)}
+  }catch(e){if(e&&e.needTap){setSync('Tap to sync');}else{if(e&&e.status===401||/40[13]/.test(String(e&&e.message))){gTok=null;ls('ta:gtok',null)}setSync(interactive?'Sync failed — tap to retry':'Tap to sync',true)}}
   gBusy=false;if(gDirty){gDirty=false;setTimeout(()=>gSync(false),1500)}
 }
 
 /* ---------- Google Calendar events (read-only) ---------- */
 const gEvents={},gEvLoading={};
 const gcalOn=()=>mode!=='db'&&!!gcid()&&!!(meta.gcal&&meta.gcal.on);
-async function gapi(url){const t=await gToken(false);const r=await fetch(url,{headers:{Authorization:'Bearer '+t}});if(r.status===401){gTok=null;throw new Error('401')}if(!r.ok)throw new Error(String(r.status));return r.json()}
+async function gapi(url){const t=await gToken(false);const r=await fetch(url,{headers:{Authorization:'Bearer '+t}});if(r.status===401){gTok=null;ls('ta:gtok',null);throw new Error('401')}if(!r.ok)throw new Error(String(r.status));return r.json()}
 async function loadEvents(k){if(!gcalOn()||gEvLoading[k])return;gEvLoading[k]=1;
   try{const b=fromKey(k),a=b.toISOString(),z=new Date(b.getTime()+864e5).toISOString(),ids=(meta.gcal.ids&&meta.gcal.ids.length)?meta.gcal.ids:['primary'];const out=[];
     await Promise.all(ids.map(async id=>{const j=await gapi(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(id)}/events?singleEvents=true&orderBy=startTime&timeMin=${encodeURIComponent(a)}&timeMax=${encodeURIComponent(z)}&maxResults=100`);
@@ -454,7 +485,7 @@ function bindChips(p,cb,reopen,openCat){const pk=p.querySelector('.pk'),main=pk.
   nf.querySelector('#ntok').onclick=()=>{const n=nf.querySelector('#ntn').value.trim();if(!n)return nf.querySelector('#nte').textContent='Give it a name.';
     let cid=sel.value||undefined;
     if(cid==='__new'){const cn=ncn.value.trim();if(!cn)return nf.querySelector('#nte').textContent='Name the new category.';const c={id:rid(),n:cn,c:PAL.find(x=>!meta.cats.some(k=>k.c===x))||PAL[0]};meta.cats.push(c);cid=c.id}
-    const t={id:rid(),n,c:PAL[meta.tasks.length%PAL.length],cat:cid};meta.tasks.push(t);saveMeta();nf.hidden=true;nf.querySelector('#ntn').value='';ncn.value='';ncn.hidden=true;
+    const t={id:rid(),n,c:PAL[meta.tasks.length%PAL.length],cat:cid};meta.tasks.push(t);meta.edited=true;saveMeta();nf.hidden=true;nf.querySelector('#ntn').value='';ncn.value='';ncn.hidden=true;
     pc.hidden=true;main.hidden=true;res.hidden=false;res.innerHTML=chipH(t,true);cb(t.id)};
   if(openCat)showCat(openCat);
 }
@@ -500,7 +531,7 @@ function editEntry(k,id,pre){
       const o={t:sel,s,e:en,r,m:fm,mn:fm==='multi'?(p.querySelector('#mn').value.trim()||undefined):undefined,cz:r&&r!=='done'?(p.querySelector('#cz').value.trim()||undefined):undefined};
       if(id)Object.assign(dd.entries.find(x=>x.id===id),o);else dd.entries.push({id:rid(),...o});
       dd.entries.sort((a,b)=>a.s-b.s);bump(sel);saveMeta();saveDay(k);closeSheet();render()};
-    const del=p.querySelector('#del');if(del)del.onclick=()=>{d.entries=d.entries.filter(x=>x.id!==id);saveDay(k);closeSheet();render()};
+    const del=p.querySelector('#del');if(del)del.onclick=()=>{d.entries=d.entries.filter(x=>x.id!==id);d.gone=[...(d.gone||[]),id];saveDay(k);closeSheet();render()};
   });
 }
 function editRunning(){const r=meta.running;if(!r)return;let sel=r.t;
@@ -573,12 +604,12 @@ For Me
       try{await navigator.clipboard.writeText(txt);b.textContent='Copied'}catch(_){b.textContent='Select & copy below';const w=p.querySelector('#impw'),t=p.querySelector('#impt');w.hidden=false;t.value=txt;t.select()}};
     p.querySelector('#imp').onclick=()=>{const w=p.querySelector('#impw');w.hidden=false;const t=p.querySelector('#impt');t.value='';t.focus()};
     p.querySelector('#impok').onclick=()=>{let o;try{o=JSON.parse(p.querySelector('#impt').value)}catch(_){return p.querySelector('#impt').value='That doesn’t look like Desert Glass data.'}
-      if(o.meta&&Array.isArray(o.meta.tasks)){meta=Object.assign(meta,o.meta);migrate();saveMeta()}
+      if(o.meta&&Array.isArray(o.meta.tasks)){meta=Object.assign(meta,o.meta);meta.edited=true;migrate();saveMeta()}
       let n=0;Object.entries(o.days||{}).forEach(([k,v])=>{if(v&&Array.isArray(v.entries)){days[k]=v;saveDay(k);n++}});
       closeSheet();render();showToast(`<span>Imported ${n} day${n===1?'':'s'}.</span>`)};
     const gcon=p.querySelector('#gcon');if(gcon)gcon.onclick=async()=>{const gi=p.querySelector('#gci');if(gi){const v=gi.value.trim();if(!v){p.querySelector('#gst').textContent='Paste your client ID first.';return}ls('ta:gcid',v)}
       p.querySelector('#gst').textContent='Connecting…';await gSync(true);p.querySelector('#gst').textContent=syncTxt;if(gOn())gcon.textContent='Sync now'};
-    const goff=p.querySelector('#goff');if(goff)goff.onclick=()=>{ls('ta:gon',null);gTok=null;gFile=null;setSync('Tap to sync');p.querySelector('#gst').textContent='Disconnected — saving on this device only.';goff.remove();gcon.textContent='Connect Google Drive'};
+    const goff=p.querySelector('#goff');if(goff)goff.onclick=()=>{ls('ta:gon',null);ls('ta:gtok',null);gTok=null;gFile=null;setSync('Tap to sync');p.querySelector('#gst').textContent='Disconnected — saving on this device only.';goff.remove();gcon.textContent='Connect Google Drive'};
     let calIds=meta.gcal&&meta.gcal.ids?meta.gcal.ids.slice():null;
     const gcl=p.querySelector('#gcl');if(gcl)gcl.onclick=async()=>{const box=p.querySelector('#gcls');box.hidden=false;box.innerHTML='<span class="note">Loading calendars…</span>';
       const gi=p.querySelector('#gci');if(gi&&gi.value.trim())ls('ta:gcid',gi.value.trim());if(!gcid()){box.innerHTML='<span class="err">Paste your client ID under Sync & backup first.</span>';return}
@@ -591,7 +622,7 @@ For Me
       const gco=p.querySelector('#gco');if(gco){meta.gcal={on:gco.checked,ids:calIds||[]};Object.keys(gEvents).forEach(x=>delete gEvents[x]);Object.keys(gEvLoading).forEach(x=>delete gEvLoading[x])}
       if(!tree.some(c=>c.kids.length))return p.querySelector('#ser').textContent='Add at least one task (a line starting with a dash).';
       cs.forEach(c=>{const o=meta.cats.find(x=>x.id===c.id);if(o)o.c=c.c});
-      applyOutline(tree);meta.catColor=p.querySelector('#cc').checked;meta.causes=cz;meta.checkin=+p.querySelector('#ci').value;
+      applyOutline(tree);meta.edited=true;meta.catColor=p.querySelector('#cc').checked;meta.causes=cz;meta.checkin=+p.querySelector('#ci').value;
       saveMeta();closeSheet();render();if(after)after()};
     if(focus==='cats')p.querySelector('#s-cats').scrollIntoView({block:'start'});
   })}
