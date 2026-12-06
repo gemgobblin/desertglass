@@ -23,7 +23,7 @@ Time usually disappears in the gaps between tasks: the quick phone check, the ha
 - **Day strip** from when your day started until now, with lost time shown as hatched gray gaps.
 - **Tap a gap to fill it in.** You can fill just the part you remember.
 - **Tap any block to edit it:** task, times, focus mode, reason and cause.
-- **Totals by task or by category**, plus switches per hour, longest focus stretch, and focus vs. multitasking time.
+- **Totals by task, subcategory or category**, plus switches per hour, longest focus stretch, and focus vs. multitasking time.
 - **End-of-day review** lists every interruption or drift still missing a cause.
 
 ### Week
@@ -31,7 +31,20 @@ Time usually disappears in the gaps between tasks: the quick phone check, the ha
 - Patterns: when you switch most, what you drift away from, your top causes, how your time splits between multitasking and focus, and average block length.
 
 ### Settings (⚙︎)
-- Add, rename, recolor or remove tasks and categories. You can also do this right from any task picker with **+ New** and **✎ Edit**.
+- **Categories, subcategories & tasks** are edited as one simple list, so you can paste a whole structure at once:
+  ```
+  Work
+  - Business 1
+  -- Deep work
+  -- Emails & messages
+  For Me
+  - Creative
+  -- Drawing
+  - Workout
+  ```
+  No dash means a category. One dash means a task, or a subcategory if two-dash lines sit under it. Two dashes means a task in that subcategory. Indenting with spaces works too.
+- Tasks take their category's colour (tap a category to change it), or turn that off to colour tasks individually.
+- On the Now screen, categories fold up so a long list stays manageable. You can also add tasks right from any task picker with **+ New**.
 - Edit the quick-pick list of interruption causes.
 - Copy all your data as JSON.
 
