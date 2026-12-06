@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Desert Glass</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, a little stern — a timetable, not a cheerleader
+   IDEA: a railway departure board for your own day; every switch is a departure
+   PICTURE: the live clock and the day strip, where gray holes are lost time
+   COLOUR+TYPE: white/black, signal red for unaccounted, task hues; Archivo wide 800 numerals
+   LAYOUT: one-column phone app, bottom tabs, sheets for editing */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#0b0b0b,#f2f2f2);--mut:light-dark(#6a6a6a,#9b9b9b);--line:light-dark(#e2e2e2,#272727);--soft:light-dark(#f4f4f4,#181818);--red:#e4002b;--glass:light-dark(#a8892a,#e2cd7c);--glass2:light-dark(#f6f0d6,#2a2616);--hat:light-dark(#d4d4d4,#3a3a3a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--glass);outline-offset:2px}
+.red{color:var(--red)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 96px)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-top:6px solid var(--glass);padding-top:12px}
+.brand{font-size:12px;font-weight:700;color:var(--glass);letter-spacing:.02em;margin-bottom:2px}
+.date{font-weight:800;font-stretch:112%;font-size:22px;line-height:1.1}
+.link{color:var(--mut);text-decoration:underline;text-underline-offset:3px;min-height:32px;font-size:14px}
+.icon{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;font-size:20px;line-height:1}
+.cur{padding:22px 0 18px;border-bottom:1px solid var(--line)}
+.lbl{display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px}
+.lbl i{width:12px;height:12px;border-radius:3px;background:var(--c)}
+.big{font-weight:800;font-stretch:112%;font-size:clamp(56px,19vw,92px);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:6px 0 4px}
+.sub{color:var(--mut);font-size:14px}
+.banner{margin:16px 0 0;padding:14px;border:2px solid var(--red);border-radius:12px;display:grid;gap:4px}
+.banner span{color:var(--mut);font-size:14px}
+.card{margin:16px 0 0;padding:14px;background:var(--soft);border-radius:12px;display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.row button,.pri,.ghost{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);font-weight:600;font-size:15px}
+.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.danger{color:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:18px}
+.task{min-height:64px;display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-weight:600;font-size:15px;line-height:1.2;transition:transform .12s}
+.task i{flex:none;width:14px;height:14px;border-radius:4px;background:var(--c)}
+.task:active{transform:scale(.97)}
+.task.on{background:var(--c);border-color:var(--c);color:#fff}.task.on i{background:#fff}
+.row2{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.row2 .ghost{flex:1}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:22px;border-top:3px solid var(--ink)}
+.mini div{padding:10px 0;display:grid}
+.mini b{font-weight:800;font-stretch:112%;font-size:24px;white-space:nowrap}
+.mini span{color:var(--mut);font-size:13px}
+input[type=time],select,input[type=text]{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);width:100%}
+</style>
+<main id="main"><header class="top"><div><div class="brand">Desert Glass</div><div class="date">Loading your day…</div></div></header></main>
+
+<style>
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nav button{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;font-size:18px}
+.nav button:disabled{opacity:.3}
+.strip{display:flex;height:34px;border-radius:6px;overflow:hidden;margin-top:18px;background:var(--soft)}
+.strip span{background:var(--c);border-right:1px solid var(--bg)}
+.g,.tl.gap .bar{background:repeating-linear-gradient(135deg,var(--hat) 0 4px,transparent 4px 8px)!important}
+.ends{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:4px}
+h2{font-weight:800;font-stretch:112%;font-size:15px;margin:26px 0 8px;padding-top:8px;border-top:3px solid var(--ink)}
+.tot{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;align-items:center;gap:10px;padding:5px 0;font-size:14px}
+.tot span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb{height:10px;background:var(--soft);border-radius:5px;overflow:hidden}.tb i{display:block;height:100%}
+.tot b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tl{display:grid;grid-template-columns:4.6em 6px minmax(0,1fr) auto;gap:0 12px;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--line);align-items:center;min-height:52px}
+.tl .t{font-weight:800;font-stretch:112%;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tl .bar{align-self:stretch;border-radius:3px;background:var(--c)}
+.tl .nm{font-weight:600}.tl em{display:block;font-style:normal;color:var(--mut);font-size:13px;font-weight:400}
+.tl .d{white-space:nowrap;color:var(--mut);font-variant-numeric:tabular-nums}
+.tl.gap .nm{color:var(--red)}
+.empty{color:var(--mut);padding:24px 0}
+.wk{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.wk .strip{margin:0;height:18px}.wk b{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right;font-size:13px}
+.ins{display:grid;gap:10px}.ins p{margin:0;padding:12px 14px;background:var(--soft);border-radius:12px}
+</style>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:4px;background:var(--bg);border-top:1px solid var(--line);padding:6px 12px calc(env(safe-area-inset-bottom) + 6px);z-index:5}
+.tabs button{flex:1;max-width:180px;min-height:48px;border-radius:10px;font-weight:700;color:var(--mut)}
+.tabs button[aria-current=true]{color:var(--ink);background:var(--glass2);box-shadow:inset 0 -3px 0 var(--glass)}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 72px);max-width:536px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 14px;z-index:6;font-size:15px}
+.toast .row button{border-color:color-mix(in srgb,var(--bg) 35%,transparent);min-height:40px;padding:0 12px;font-size:14px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9;display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.pane{background:var(--bg);width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px);display:grid;gap:12px;animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.pane h3{margin:0;font-weight:800;font-stretch:112%;font-size:22px}
+.pane label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+.chip i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.chip.on{background:var(--c);border-color:var(--c);color:#fff}.chip.on i{background:#fff}
+.err{color:var(--red);margin:0;font-size:14px;min-height:1em}
+.trow{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center}
+.sw{width:44px;height:44px;border-radius:10px;background:var(--c)}
+.note{font-size:13px;color:var(--mut)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:999px;padding:3px;margin-top:12px}
+.seg button{min-height:40px;border-radius:999px;font-weight:600;font-size:14px;color:var(--mut)}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.mnote{margin-top:8px}.mnote[hidden]{display:none}
+.czw{display:grid;gap:8px}.czw[hidden]{display:none}
+.chip.add{border-style:dashed;color:var(--mut)}
+.newt{display:grid;gap:8px;padding:12px;background:var(--soft);border-radius:12px}.newt[hidden],#ncn[hidden]{display:none}
+.cathd{grid-column:1/-1;font-size:13px;color:var(--mut);font-weight:600;margin:8px 0 -2px}
+.trow select{grid-column:2;min-height:38px;font-size:14px}
+.sh{font-weight:800;font-stretch:112%;font-size:15px;margin:10px 0 0;padding-top:8px;border-top:2px solid var(--ink)}
+.togl{display:inline-flex;gap:4px;margin-inline-start:8px}
+.togl button{font-size:13px;font-weight:600;color:var(--mut);padding:4px 8px;border-radius:999px;min-height:32px}
+.togl button.on{background:var(--soft);color:var(--ink)}
+.rv{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:12px 14px;border:2px dashed var(--line);border-radius:12px;margin-bottom:8px;align-items:center}
+.rv b{font-weight:600}.rv span{color:var(--red);font-size:14px;white-space:nowrap}
+</style>
+<nav class="tabs"><button data-tab="now" aria-current="true">Now</button><button data-tab="day">Day</button><button data-tab="week">Week</button></nav>
+<div id="sheet" class="sheet" hidden><div class="pane" id="pane"></div></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), main=$('#main');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PAL=['#1f5bd8','#0a8f6a','#f08c00','#7a3fd1','#d6336c','#2f9e44','#0b7285','#8d6e2f','#495057','#c2255c'];
+const DEF=['Deep work','Email & messages','Admin','Calls & meetings','Phone & social','Meals & breaks','Chores & errands','Getting ready'];
+const DEFCAT=['Work','Home','Self-care','Leisure'],DEFMAP={'Deep work':0,'Email & messages':0,'Admin':0,'Calls & meetings':0,'Phone & social':3,'Meals & breaks':2,'Chores & errands':1,'Getting ready':2};
+const DEFCAUSE=['Phone notification','Someone needed me','Hungry / tired','Bored','Felt stuck','Remembered something','Urge to check'];
+const REASONS={done:'Done',int:'Interrupted',drift:'Drifted'};
+const MODES={focus:'Full focus',multi:'Multitasking'};
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fromKey=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>key(new Date());
+const hm=ms=>{const d=new Date(ms);let h=d.getHours();const ap=h<12?'am':'pm';h=h%12||12;return `${h}:${pad(d.getMinutes())} ${ap}`};
+const tv=ms=>{const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const parseT=(k,s)=>{const[h,m]=(s||'0:0').split(':').map(Number);return fromKey(k).getTime()+(h*60+m)*6e4};
+const dur=ms=>{const m=Math.round(ms/6e4);return m<60?m+'m':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')};
+const clock=ms=>{const s=Math.max(0,Math.floor(ms/1e3)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return(h?h+':'+pad(m):m)+':'+pad(s%60)};
+const rid=()=>Math.random().toString(36).slice(2,9);
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+let meta={tasks:[],cats:null,causes:null,checkin:30,running:null};
+let totBy='task';
+const days={};
+let view='now',dayKey=today(),mode='local',db=null,uid=null,undo=null,toastT=0;
+
+/* ---------- storage: private per-person sync, with device fallback ---------- */
+const ref=k=>db.collection('data/users/'+uid).doc(k);
+function unwrap(s){if(s==null)return null;if(typeof s.data==='function')return s.exists===false?null:(s.data()??null);if(s.exists===false)return null;if(s.data&&typeof s.data==='object'&&('exists' in s||'id' in s))return s.data;return s}
+async function load(k){let v=null;try{v=JSON.parse(localStorage.getItem('ta:'+k))}catch(e){}
+  if(mode==='db'){try{const r=unwrap(await ref(k).get());if(r)v=r}catch(e){}}
+  return v}
+const pend={},busy={};
+function save(k,v){const c=clone(v);try{localStorage.setItem('ta:'+k,JSON.stringify(c))}catch(e){}if(mode!=='db')return;pend[k]=c;flush(k)}
+async function flush(k){if(busy[k])return;busy[k]=1;while(pend[k]!==undefined){const v=pend[k];delete pend[k];try{await ref(k).set(v)}catch(e){showToast('<span>Couldn’t sync just now — saved on this device.</span>')}}busy[k]=0}
+const saveMeta=()=>save('meta',meta);
+const saveDay=k=>save('d-'+k,days[k]);
+async function getDay(k){if(days[k])return days[k];const v=await load('d-'+k);days[k]=v&&Array.isArray(v.entries)?v:{wake:null,entries:[]};return days[k]}
+const dayOf=k=>days[k]||{wake:null,entries:[]};
+
+/* ---------- tasks ---------- */
+const task=id=>meta.tasks.find(t=>t.id===id);
+const tn=id=>task(id)?.n||'Deleted task', tc=id=>task(id)?.c||'#888';
+const live=inc=>meta.tasks.filter(t=>!t.del||t.id===inc);
+const catN=id=>meta.cats.find(c=>c.id===id)?.n||'Other';
+function migrate(){
+  if(!Array.isArray(meta.cats)){meta.cats=DEFCAT.map(n=>({id:rid(),n}));meta.tasks.forEach(t=>{if(t.cat==null&&DEFMAP[t.n]!=null)t.cat=meta.cats[DEFMAP[t.n]].id})}
+  if(!Array.isArray(meta.causes))meta.causes=DEFCAUSE.slice();
+}
+const noteLine=x=>{const a=[];if(x.m==='multi')a.push('Multitasking'+(x.mn?': '+esc(x.mn):''));else if(x.m==='focus')a.push('Full focus');
+  if(x.r)a.push(REASONS[x.r]+(x.cz?' — '+esc(x.cz):(x.r!=='done'?' — cause?':'')));return a.join(' · ')};
+
+/* ---------- day math ---------- */
+function blocks(k){
+  const d=dayOf(k),base=fromKey(k).getTime(),now=Date.now(),isT=k===today();
+  const list=d.entries.map(e=>({...e}));
+  const r=meta.running;
+  if(r&&key(new Date(r.s))===k)list.push({id:'run',t:r.t,s:r.s,e:now,run:1});
+  list.sort((a,b)=>a.s-b.s);
+  const start=d.wake!=null?base+d.wake*6e4:(list[0]?.s??null);
+  if(start==null)return{out:[],list,start:null,end:null};
+  const end=isT?now:Math.max(start,...list.map(x=>x.e));
+  const out=[];let cur=start;
+  for(const b of list){if(b.s-cur>=6e4)out.push({gap:1,s:cur,e:b.s});out.push(b);cur=Math.max(cur,b.e)}
+  if(end-cur>=6e4)out.push({gap:1,s:cur,e:end});
+  return{out,list,start,end};
+}
+function stats(k){
+  const b=blocks(k),by={},byc={};let tracked=0,gap=0,sw=0,drift=0,int=0,longest=0,foc=0,mul=0;
+  b.out.forEach(x=>{const m=x.e-x.s;if(x.gap){gap+=m;return}tracked+=m;by[x.t]=(by[x.t]||0)+m;const c=task(x.t)?.cat||'_';byc[c]=(byc[c]||0)+m;
+    if(x.m==='multi')mul+=m;else if(x.m==='focus'){foc+=m;longest=Math.max(longest,m)}else longest=Math.max(longest,m);
+    if(x.r==='drift')drift++;if(x.r==='int')int++});
+  b.list.forEach((x,i)=>{if(i&&x.t!==b.list[i-1].t)sw++});
+  return{...b,by,byc,tracked,gap,sw,drift,int,longest,foc,mul};
+}
+function untrackedSince(){const k=today(),b=blocks(k);if(meta.running)return null;return b.list.length?Math.max(...b.list.map(x=>x.e)):b.start}
+
+/* ---------- actions ---------- */
+async function switchTo(tid,at=Date.now()){
+  const r=meta.running;if(r&&r.t===tid)return;
+  let ended=null;
+  if(r){const k=key(new Date(r.s));const d=await getDay(k);undo={meta:clone(meta),k,day:clone(d)};
+    const end=Math.min(Math.max(at,r.s),Date.now());
+    if(end-r.s>=15e3){const e={id:rid(),t:r.t,s:r.s,e:end,m:r.m,mn:r.mn};d.entries.push(e);d.entries.sort((a,b)=>a.s-b.s);saveDay(k);ended={k,id:e.id,t:r.t,ms:end-r.s}}}
+  else undo={meta:clone(meta)};
+  meta.running=tid?{t:tid,s:at,c:at}:null;saveMeta();render();
+  if(ended)showToast(`<span>Left <b>${esc(tn(ended.t))}</b> after ${dur(ended.ms)}. Why?</span><div class="row">${Object.entries(REASONS).map(([v,l])=>`<button data-r="${v}">${l}</button>`).join('')}<button data-r="undo">Undo</button></div>`,ended);
+  else if(tid)showToast(`<span>Tracking <b>${esc(tn(tid))}</b>.</span><div class="row"><button data-r="undo">Undo</button></div>`);
+}
+function doUndo(){if(!undo)return;meta=undo.meta;saveMeta();if(undo.k){days[undo.k]=undo.day;saveDay(undo.k)}undo=null;hideToast();render()}
+
+/* ---------- toast & sheet ---------- */
+let toastCtx=null;
+function showToast(h,ctx=null){const t=$('#toast');t.innerHTML=h;t.hidden=false;toastCtx=ctx;clearTimeout(toastT);toastT=setTimeout(hideToast,9000)}
+function hideToast(){$('#toast').hidden=true;toastCtx=null}
+$('#toast').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const v=b.dataset.r;
+  if(v==='undo')return doUndo();
+  const ctx=toastCtx;
+  if(ctx){const e2=dayOf(ctx.k).entries.find(x=>x.id===ctx.id);if(e2){e2.r=v;saveDay(ctx.k);if(view!=='now')render()}}
+  hideToast();if(ctx&&v!=='done')causeSheet(ctx.k,ctx.id,true)});
+const sheet=$('#sheet'),pane=$('#pane');
+function openSheet(h,bind){pane.innerHTML=h;sheet.hidden=false;bind&&bind(pane);const f=pane.querySelector('.chip.on,.chip,input');f&&f.focus({preventScroll:true})}
+function closeSheet(){sheet.hidden=true;pane.innerHTML=''}
+sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet()});
+const chipH=(t,on)=>`<button class="chip${on?' on':''}" style="--c:${t.c}" data-t="${t.id}"><i></i>${esc(t.n)}</button>`;
+const catOptsQ=()=>`${meta.cats.map(c=>`<option value="${c.id}">${esc(c.n)}</option>`).join('')}<option value="">No category</option><option value="__new">+ New category…</option>`;
+const chips=(sel,inc)=>`<div class="chips tchips">${live(inc).filter(t=>!t.del||t.id===sel).map(t=>chipH(t,t.id===sel)).join('')}<button class="chip add" data-new>+ New</button><button class="chip add" data-edit>✎ Edit tasks & categories</button></div>
+<div class="newt" hidden><b>New task</b><input type="text" id="ntn" placeholder="Task name, e.g. Workout"><label>Category<select id="ntc">${catOptsQ()}</select></label><input type="text" id="ncn" placeholder="New category name" hidden><p class="err" id="nte"></p><div class="row"><button class="ghost" id="ntx">Cancel</button><button class="pri" id="ntok">Add task</button></div></div>`;
+function bindChips(p,cb,reopen){const box=p.querySelector('.tchips'),nf=p.querySelector('.newt');
+  box.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
+    if(b.hasAttribute('data-new')){nf.hidden=false;nf.querySelector('#ntn').focus();return}
+    if(b.hasAttribute('data-edit')){closeSheet();settings('cats',reopen);return}
+    box.querySelectorAll('.chip[data-t]').forEach(c=>c.classList.toggle('on',c===b));cb(b.dataset.t)});
+  const sel=nf.querySelector('#ntc'),ncn=nf.querySelector('#ncn');
+  sel.onchange=()=>{ncn.hidden=sel.value!=='__new';if(!ncn.hidden)ncn.focus()};
+  nf.querySelector('#ntx').onclick=()=>{nf.hidden=true};
+  nf.querySelector('#ntok').onclick=()=>{const n=nf.querySelector('#ntn').value.trim();if(!n)return nf.querySelector('#nte').textContent='Give it a name.';
+    let cat=sel.value||undefined;
+    if(cat==='__new'){const cn=ncn.value.trim();if(!cn)return nf.querySelector('#nte').textContent='Name the new category.';const c={id:rid(),n:cn};meta.cats.push(c);cat=c.id}
+    const t={id:rid(),n,c:PAL[meta.tasks.length%PAL.length],cat};meta.tasks.push(t);saveMeta();
+    box.querySelectorAll('.chip[data-t]').forEach(c=>c.classList.remove('on'));
+    box.querySelector('[data-new]').insertAdjacentHTML('beforebegin',chipH(t,true));cb(t.id);
+    nf.hidden=true;nf.querySelector('#ntn').value='';ncn.value='';ncn.hidden=true;sel.innerHTML=catOptsQ()}}
+
+const causeChips=cur=>`<div class="chips" id="czc">${meta.causes.map(c=>`<button class="chip${c===cur?' on':''}" style="--c:var(--red)" data-cz="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+function bindCause(p){const inp=p.querySelector('#cz');p.querySelector('#czc').addEventListener('click',e=>{const b=e.target.closest('[data-cz]');if(!b)return;
+  p.querySelectorAll('#czc .chip').forEach(c=>c.classList.toggle('on',c===b));inp.value=b.dataset.cz})}
+function causeSheet(k,id,moment){const d=dayOf(k),e=d.entries.find(x=>x.id===id);if(!e)return;
+  openSheet(`<h3>What pulled you away?</h3><p class="note">${REASONS[e.r]||'Ended'} · ${esc(tn(e.t))}, ${hm(e.s)}–${hm(e.e)}</p>${causeChips(e.cz)}
+  <label>In your own words<input type="text" id="cz" value="${esc(e.cz||'')}" placeholder="e.g. saw a text from Mom, wanted a snack"></label>
+  <div class="row"><button class="ghost" id="cx">${moment?'Later — review tonight':'Cancel'}</button><button class="pri" id="ok">Save</button></div>`,p=>{
+    bindCause(p);p.querySelector('#cx').onclick=closeSheet;
+    p.querySelector('#ok').onclick=async()=>{const dd=await getDay(k),x=dd.entries.find(y=>y.id===id);if(x){x.cz=p.querySelector('#cz').value.trim()||undefined;saveDay(k)}closeSheet();render()}})}
+const modeSeg=m=>`<div class="seg" id="mseg">${Object.entries(MODES).map(([v,l])=>`<button type="button" data-m="${v}" class="${m===v?'on':''}">${l}</button>`).join('')}</div>`;
+function editEntry(k,id,pre){
+  const d=dayOf(k),e=id?d.entries.find(x=>x.id===id):pre;if(!e)return;let sel=e.t||null,fm=e.m;
+  openSheet(`<h3>${id?'Edit block':'What were you doing?'}</h3>${chips(sel,e.t)}
+  <div class="two"><label>From<input type="time" id="fs" value="${tv(e.s)}"></label><label>To<input type="time" id="fe" value="${tv(e.e)}"></label></div>
+  ${id?'':'<p class="note">Fill just part of the gap if you only remember some of it — the rest stays gray.</p>'}
+  ${modeSeg(fm)}<input type="text" id="mn" class="mnote" value="${esc(e.mn||'')}" placeholder="Multitasking with what? e.g. TV + email"${fm==='multi'?'':' hidden'}>
+  <label>Why did it end?<select id="fr"><option value="">—</option>${Object.entries(REASONS).map(([v,l])=>`<option value="${v}"${e.r===v?' selected':''}>${l}</option>`).join('')}</select></label>
+  <div id="czw"${e.r==='int'||e.r==='drift'?'':' hidden'} class="czw"><span class="note">What caused it?</span>${causeChips(e.cz)}<input type="text" id="cz" value="${esc(e.cz||'')}" placeholder="In your own words"></div>
+  <p class="err" id="er"></p><div class="row">${id?'<button class="ghost danger" id="del">Delete</button>':''}<button class="ghost" id="cx">Cancel</button><button class="pri" id="ok">Save</button></div>`,p=>{
+    bindChips(p,v=>sel=v,()=>editEntry(k,id,pre));p.querySelector('#cx').onclick=closeSheet;bindCause(p);
+    p.querySelector('#mseg').addEventListener('click',ev=>{const b=ev.target.closest('[data-m]');if(!b)return;fm=fm===b.dataset.m?undefined:b.dataset.m;
+      p.querySelectorAll('#mseg button').forEach(x=>x.classList.toggle('on',x.dataset.m===fm));p.querySelector('#mn').hidden=fm!=='multi'});
+    p.querySelector('#fr').onchange=ev=>{p.querySelector('#czw').hidden=!['int','drift'].includes(ev.target.value)};
+    p.querySelector('#ok').onclick=async()=>{const s=parseT(k,p.querySelector('#fs').value),en=parseT(k,p.querySelector('#fe').value);
+      const er=p.querySelector('#er');if(!sel)return er.textContent='Pick what you were doing.';if(en<=s)return er.textContent='End needs to be after start.';
+      const dd=await getDay(k),r=p.querySelector('#fr').value||undefined;
+      const o={t:sel,s,e:en,r,m:fm,mn:fm==='multi'?(p.querySelector('#mn').value.trim()||undefined):undefined,cz:r&&r!=='done'?(p.querySelector('#cz').value.trim()||undefined):undefined};
+      if(id)Object.assign(dd.entries.find(x=>x.id===id),o);else dd.entries.push({id:rid(),...o});
+      dd.entries.sort((a,b)=>a.s-b.s);saveDay(k);closeSheet();render()};
+    const del=p.querySelector('#del');if(del)del.onclick=()=>{d.entries=d.entries.filter(x=>x.id!==id);saveDay(k);closeSheet();render()};
+  });
+}
+function editRunning(){const r=meta.running;if(!r)return;let sel=r.t;
+  openSheet(`<h3>Current block</h3>${chips(sel,r.t)}<label>Started at<input type="time" id="fs" value="${tv(r.s)}"></label><p class="err" id="er"></p><div class="row"><button class="ghost" id="cx">Cancel</button><button class="pri" id="ok">Save</button></div>`,p=>{
+    bindChips(p,v=>sel=v,editRunning);p.querySelector('#cx').onclick=closeSheet;
+    p.querySelector('#ok').onclick=()=>{const s=parseT(key(new Date(r.s)),p.querySelector('#fs').value);if(s>Date.now())return p.querySelector('#er').textContent='Can’t start in the future.';
+      r.t=sel;r.s=s;r.c=Math.max(r.c,s);saveMeta();closeSheet();render()}})}
+function switchedAt(){const r=meta.running;let sel=null;
+  openSheet(`<h3>What are you doing now?</h3>${chips(null)}<label>Since about<input type="time" id="fs" value="${tv(r.c)}"></label><p class="note">Everything before this stays on ${esc(tn(r.t))}. Fix it in Day if needed.</p><p class="err" id="er"></p><div class="row"><button class="ghost" id="cx">Cancel</button><button class="pri" id="ok">Switch</button></div>`,p=>{
+    bindChips(p,v=>sel=v,switchedAt);p.querySelector('#cx').onclick=closeSheet;
+    p.querySelector('#ok').onclick=()=>{const at=parseT(today(),p.querySelector('#fs').value),er=p.querySelector('#er');
+      if(!sel)return er.textContent='Pick a task.';if(at<r.s||at>Date.now())return er.textContent=`Pick a time between ${hm(r.s)} and now.`;
+      closeSheet();switchTo(sel,at)}})}
+function editWake(k){const d=dayOf(k);
+  openSheet(`<h3>When did your day start?</h3><p class="note">Everything between this and your first block shows up as unaccounted, so nothing hides.</p><input type="time" id="wk" value="${d.wake!=null?pad(Math.floor(d.wake/60))+':'+pad(d.wake%60):'07:00'}"><div class="row"><button class="ghost" id="cx">Cancel</button><button class="pri" id="ok">Save</button></div>`,p=>{
+    p.querySelector('#cx').onclick=closeSheet;
+    p.querySelector('#ok').onclick=async()=>{const[h,m]=p.querySelector('#wk').value.split(':').map(Number);const dd=await getDay(k);dd.wake=h*60+m;saveDay(k);closeSheet();render()}})}
+function settings(focus,after){const ts=clone(live().filter(t=>!t.del)),cs=clone(meta.cats),cz=meta.causes.slice();
+  const catOpts=sel=>`<option value="">No category</option>${cs.map(c=>`<option value="${c.id}"${c.id===sel?' selected':''}>${esc(c.n)}</option>`).join('')}`;
+  const rowsC=()=>cs.map((c,i)=>`<div class="trow" style="grid-template-columns:minmax(0,1fr) 44px"><input type="text" value="${esc(c.n)}" data-cn="${i}" aria-label="Category name"><button class="icon" data-cx="${i}" aria-label="Remove category">×</button></div>`).join('');
+  const rowsT=()=>ts.map((t,i)=>`<div class="trow"><button class="sw" style="--c:${t.c}" data-c="${i}" aria-label="Change colour"></button><input type="text" value="${esc(t.n)}" data-n="${i}" aria-label="Task name"><button class="icon" data-x="${i}" aria-label="Remove task">×</button><select data-k="${i}" aria-label="Category">${catOpts(t.cat)}</select></div>`).join('');
+  const rowsZ=()=>cz.map((c,i)=>`<button class="chip" style="--c:var(--red)" data-zx="${i}">${esc(c)} ×</button>`).join('');
+  openSheet(`<h3>Settings</h3>
+  <div class="sh" id="s-cats">Categories</div><p class="note">Groups for your tasks, e.g. Work, Home, Self-care. Day view can total by category.</p>
+  <div id="cr" style="display:grid;gap:8px">${rowsC()}</div><button class="ghost" id="addc">+ Add category</button>
+  <div class="sh">Tasks</div><p class="note">Tap the colour square to change it.</p>
+  <div id="tr" style="display:grid;gap:12px">${rowsT()}</div><button class="ghost" id="add">+ Add task</button>
+  <div class="sh">Interruption & drift causes</div><p class="note">Quick picks when you note what pulled you away. Tap one to remove it.</p>
+  <div class="chips" id="zr">${rowsZ()}</div><div class="trow" style="grid-template-columns:minmax(0,1fr) auto"><input type="text" id="zn" placeholder="Add a cause, e.g. Kids"><button class="ghost" id="addz">Add</button></div>
+  <div class="sh">Check-ins</div>
+  <label>Ask “still on it?” after<select id="ci">${[15,30,45,60,90,0].map(v=>`<option value="${v}"${meta.checkin===v?' selected':''}>${v?v+' minutes':'Never'}</option>`).join('')}</select></label>
+  <p class="note">${mode==='db'?'Synced privately to your Claude account — open this page on any device.':'Saving on this device only (sync wasn’t available).'}</p>
+  <div class="row"><button class="ghost" id="cp">Copy my data</button><button class="pri" id="ok">Done</button></div>`,p=>{
+    const tr=p.querySelector('#tr'),cr=p.querySelector('#cr'),zr=p.querySelector('#zr');
+    const sync=()=>{tr.querySelectorAll('[data-n]').forEach(i=>ts[i.dataset.n].n=i.value);tr.querySelectorAll('[data-k]').forEach(s=>ts[s.dataset.k].cat=s.value||undefined);cr.querySelectorAll('[data-cn]').forEach(i=>cs[i.dataset.cn].n=i.value)};
+    tr.addEventListener('click',e=>{const c=e.target.closest('[data-c]'),x=e.target.closest('[data-x]');if(!c&&!x)return;sync();
+      if(c){const t=ts[c.dataset.c];t.c=PAL[(PAL.indexOf(t.c)+1)%PAL.length]}if(x)ts.splice(x.dataset.x,1);tr.innerHTML=rowsT()});
+    cr.addEventListener('click',e=>{const x=e.target.closest('[data-cx]');if(!x)return;sync();const gone=cs.splice(x.dataset.cx,1)[0];ts.forEach(t=>{if(t.cat===gone.id)t.cat=undefined});cr.innerHTML=rowsC();tr.innerHTML=rowsT()});
+    zr.addEventListener('click',e=>{const x=e.target.closest('[data-zx]');if(!x)return;cz.splice(x.dataset.zx,1);zr.innerHTML=rowsZ()});
+    p.querySelector('#addz').onclick=()=>{const i=p.querySelector('#zn'),v=i.value.trim();if(v&&!cz.includes(v))cz.push(v);i.value='';zr.innerHTML=rowsZ()};
+    p.querySelector('#addc').onclick=()=>{sync();cs.push({id:rid(),n:'New category'});cr.innerHTML=rowsC();tr.innerHTML=rowsT();const ins=cr.querySelectorAll('input');ins[ins.length-1].select()};
+    p.querySelector('#add').onclick=()=>{sync();ts.push({id:rid(),n:'New task',c:PAL[ts.length%PAL.length]});tr.innerHTML=rowsT();const ins=tr.querySelectorAll('input');ins[ins.length-1].select()};
+    p.querySelector('#cp').onclick=async e=>{try{await navigator.clipboard.writeText(JSON.stringify({meta,days}));e.target.textContent='Copied'}catch(_){e.target.textContent='Copy blocked here'}};
+    p.querySelector('#ok').onclick=()=>{sync();const keep=new Set(ts.map(t=>t.id));
+      meta.tasks.forEach(t=>{if(!keep.has(t.id))t.del=1});
+      ts.forEach(t=>{const o=task(t.id);t.n=t.n.trim()||'Untitled';if(o)Object.assign(o,{n:t.n,c:t.c,cat:t.cat,del:undefined});else meta.tasks.push(t)});
+      meta.cats=cs.map(c=>({id:c.id,n:c.n.trim()||'Untitled'}));meta.causes=cz;
+      meta.checkin=+p.querySelector('#ci').value;saveMeta();closeSheet();render();if(after)after()};
+    if(focus==='cats')p.querySelector('#s-cats').scrollIntoView({block:'start'});
+  })}
+
+/* ---------- views ---------- */
+function renderNow(){
+  const k=today();if(!days[k]){getDay(k).then(render);return}
+  const d=days[k],r=meta.running,now=Date.now(),st=stats(k);
+  let h=`<header class="top"><div><div class="brand">Desert Glass</div><div class="date">${fromKey(k).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</div><button class="link" data-act="wake">${d.wake!=null?'Day started '+hm(fromKey(k).getTime()+d.wake*6e4):'Set when your day started'}</button></div><button class="icon" data-act="settings" aria-label="Tasks and settings">⚙︎</button></header>`;
+  if(r&&meta.checkin&&now-r.c>meta.checkin*6e4)h+=`<div class="banner"><b>Still on ${esc(tn(r.t))}?</b><span>Last confirmed ${hm(r.c)} · ${dur(now-r.c)} ago</span><div class="row"><button data-act="still">Yes, still</button><button data-act="switched">No, I switched…</button></div></div>`;
+  if(r)h+=`<section class="cur" style="--c:${tc(r.t)}"><div class="lbl"><i></i>${esc(tn(r.t))}</div><div id="el" class="big">${clock(now-r.s)}</div><button class="link" data-act="editrun">since ${hm(r.s)} · edit</button>${modeSeg(r.m)}<input type="text" id="mn" class="mnote" value="${esc(r.mn||'')}" placeholder="Multitasking with what? e.g. TV + email"${r.m==='multi'?'':' hidden'}></section>`;
+  else{const s=untrackedSince();
+    h+=`<section class="cur"><div class="lbl">Nothing running</div><div id="el" class="big${s?' red':''}">${s?clock(now-s):'0:00'}</div><div class="sub">${s?`untracked since ${hm(s)} · <button class="link" data-act="fillnow">fill it in</button>`:'Tap what you’re doing to start the clock.'}</div></section>`;
+    if(d.wake==null&&!d.entries.length)h+=`<div class="card"><b>When did you start your day?</b><span class="sub">Set it and the whole morning shows up — gaps included — so you can fill in where it went.</span><button class="pri" data-act="wake">Set start time</button></div>`}
+  const act=live().filter(t=>!t.del),groups=[...meta.cats.map(c=>[c.n,act.filter(t=>t.cat===c.id)]),['Other',act.filter(t=>!meta.cats.some(c=>c.id===t.cat))]].filter(g=>g[1].length);
+  const btn=t=>`<button class="task${r&&r.t===t.id?' on':''}" style="--c:${t.c}" data-act="go" data-id="${t.id}"><i></i><span>${esc(t.n)}</span></button>`;
+  h+=`<div class="grid">${groups.map(([n,ts])=>(groups.length>1?`<div class="cathd">${esc(n)}</div>`:'')+ts.map(btn).join('')).join('')}</div>
+  <div class="row2">${r?'<button class="ghost" data-act="stop">Stop tracking</button>':''}<button class="ghost" data-act="settings">Edit tasks</button><button class="ghost" data-act="cats">Edit categories</button></div>
+  <div class="mini"><div><b>${dur(st.tracked)}</b><span>tracked today</span></div><div><b class="red">${dur(st.gap)}</b><span>unaccounted</span></div><div><b>${st.sw}</b><span>switches</span></div></div>`;
+  main.innerHTML=h;
+}
+function stripHtml(out){return out.map(x=>`<span class="${x.gap?'g':''}" style="flex:${Math.max(1,(x.e-x.s)/6e4)} 0 0;--c:${x.gap?'transparent':tc(x.t)}"></span>`).join('')}
+async function renderDay(){
+  const k=dayKey;await getDay(k);if(view!=='day')return;
+  const st=stats(k),isT=k===today();
+  let h=`<header class="top nav"><button data-act="prev" aria-label="Previous day">‹</button><div style="text-align:center"><div class="date">${isT?'Today':fromKey(k).toLocaleDateString(undefined,{weekday:'long'})}</div><div class="sub">${fromKey(k).toLocaleDateString(undefined,{month:'long',day:'numeric'})}</div></div><button data-act="next" aria-label="Next day"${isT?' disabled':''}>›</button></header>`;
+  if(st.start==null){main.innerHTML=h+`<p class="empty">Nothing logged this day.</p><button class="ghost" data-act="wake">Set when the day started</button>`;return}
+  h+=`<div class="strip">${stripHtml(st.out)}</div><div class="ends"><span>${hm(st.start)}</span><span>${isT?'now':hm(st.end)}</span></div>
+  <div class="mini"><div><b>${dur(st.tracked)}</b><span>tracked</span></div><div><b class="red">${dur(st.gap)}</b><span>unaccounted</span></div><div><b>${st.sw}</b><span>switches${st.tracked>36e5?' · '+(st.sw/(st.tracked/36e5)).toFixed(1)+'/hr':''}</span></div></div>`;
+  const src=totBy==='cat'?st.byc:st.by,tot=Object.entries(src);if(st.gap)tot.push(['gap',st.gap]);tot.sort((a,b)=>b[1]-a[1]);const mx=Math.max(1,...tot.map(x=>x[1]));
+  const nm=t=>t==='gap'?'Unaccounted':totBy==='cat'?esc(t==='_'?'Other':catN(t)):esc(tn(t)),col=t=>t==='gap'?'':totBy==='cat'?'var(--ink)':tc(t);
+  h+=`<h2>Where it went<span class="togl"><button data-act="by" data-v="task" class="${totBy==='task'?'on':''}">By task</button><button data-act="by" data-v="cat" class="${totBy==='cat'?'on':''}">By category</button></span></h2>${tot.map(([t,m])=>`<div class="tot"><span${t==='gap'?' class="red"':''}>${nm(t)}</span><div class="tb"><i class="${t==='gap'?'g':''}" style="width:${m/mx*100}%;background:${col(t)}"></i></div><b>${dur(m)}</b></div>`).join('')}`;
+  const bits=[];if(st.foc)bits.push(`Full focus ${dur(st.foc)}`);if(st.mul)bits.push(`Multitasking ${dur(st.mul)}`);if(st.longest)bits.push(`longest stretch ${dur(st.longest)}`);if(st.int)bits.push(`${st.int} interrupted`);if(st.drift)bits.push(`${st.drift} drifted`);
+  if(bits.length)h+=`<p class="sub">${bits.join(' · ')}</p>`;
+  const rv=st.list.filter(x=>!x.run&&(x.r==='int'||x.r==='drift')&&!x.cz);
+  if(rv.length)h+=`<h2>End-of-day review <span class="sub" style="font-weight:400">— what pulled you away?</span></h2>${rv.map(x=>`<button class="rv" data-act="cause" data-id="${x.id}"><b>${esc(tn(x.t))} · ${hm(x.e)}</b><span>${REASONS[x.r]} — add cause</span></button>`).join('')}`;
+  h+=`<h2>Timeline <span class="sub" style="font-weight:400">— tap a gray gap to fill it</span></h2>${st.out.map(x=>x.gap
+    ?`<button class="tl gap" data-act="fill" data-s="${x.s}" data-e="${x.e}"><span class="t">${hm(x.s)}</span><span class="bar"></span><span class="nm">Unaccounted<em>tap to fill in</em></span><span class="d">${dur(x.e-x.s)}</span></button>`
+    :`<button class="tl" style="--c:${tc(x.t)}" data-act="${x.run?'editrun':'edit'}" data-id="${x.id}"><span class="t">${hm(x.s)}</span><span class="bar"></span><span class="nm">${esc(tn(x.t))}${x.run?'<em>running now</em>':noteLine(x)?`<em>${noteLine(x)}</em>`:''}</span><span class="d">${dur(x.e-x.s)}</span></button>`).join('')}
+  <div class="row2"><button class="ghost" data-act="add">+ Add a block</button><button class="ghost" data-act="wake">Day start</button></div>`;
+  main.innerHTML=h;
+}
+async function renderWeek(){
+  main.innerHTML=`<header class="top"><div><div class="date">Last 7 days</div><div class="sub">Loading…</div></div></header>`;
+  const ks=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-i);return key(d)});
+  await Promise.all(ks.map(getDay));if(view!=='week')return;
+  const S=ks.map(k=>({k,...stats(k)}));const span=Math.max(1,...S.map(s=>s.start==null?0:s.end-s.start));
+  let G=0,T=0,W=0,MU=0,FO=0;const hr={},drifts={},causes={};
+  S.forEach(s=>{G+=s.gap;T+=s.tracked;W+=s.sw;s.list.forEach((x,i)=>{if(i&&x.t!==s.list[i-1].t){const h=new Date(x.s).getHours();hr[h]=(hr[h]||0)+1}if(x.r==='drift')drifts[x.t]=(drifts[x.t]||0)+1;if(x.cz)causes[x.cz]=(causes[x.cz]||0)+1})});
+  S.forEach(s=>{MU+=s.mul;FO+=s.foc});
+  let h=`<header class="top"><div><div class="date">Last 7 days</div><div class="sub">${dur(T)} tracked · <span class="red">${dur(G)} unaccounted</span> · ${W} switches</div></div></header>`;
+  h+=`<h2>Day by day</h2>${S.map(s=>`<button class="wk" style="width:100%;text-align:left" data-act="openday" data-k="${s.k}"><span>${fromKey(s.k).toLocaleDateString(undefined,{weekday:'short'})}</span>${s.start==null?'<span class="sub">—</span>':`<div class="strip" style="width:${(s.end-s.start)/span*100}%">${stripHtml(s.out)}</div>`}<b>${s.start==null?'':`<span class="red">${dur(s.gap)}</span> · ${s.sw}↔`}</b></button>`).join('')}
+  <p class="note">Red = unaccounted · ↔ = task switches</p>`;
+  const ins=[];const hh=Object.entries(hr).sort((a,b)=>b[1]-a[1])[0];
+  if(hh){const a=+hh[0];ins.push(`You switch tasks most around <b>${hm(new Date().setHours(a,0)).replace(':00','')}–${hm(new Date().setHours((a+1)%24,0)).replace(':00','')}</b> (${hh[1]} switches this week).`)}
+  const dd=Object.entries(drifts).sort((a,b)=>b[1]-a[1])[0];if(dd)ins.push(`You drift away from <b>${esc(tn(dd[0]))}</b> most often (${dd[1]}×).`);
+  const tc3=Object.entries(causes).sort((a,b)=>b[1]-a[1]).slice(0,3);if(tc3.length)ins.push(`Top things pulling you away: ${tc3.map(([c,n])=>`<b>${esc(c)}</b> (${n})`).join(', ')}.`);
+  if(MU+FO>0)ins.push(`Of the time you marked, <b>${Math.round(MU/(MU+FO)*100)}%</b> was multitasking and ${Math.round(FO/(MU+FO)*100)}% full focus.`);
+  if(T+G>0)ins.push(`<b>${Math.round(G/(T+G)*100)}%</b> of your logged days is unaccounted. Under 10% means the tracking is working.`);
+  if(T>0&&W)ins.push(`Average block length: <b>${dur(T/(S.reduce((n,s)=>n+s.list.length,0)||1))}</b>.`);
+  h+=`<h2>Patterns</h2><div class="ins">${ins.length?ins.map(x=>`<p>${x}</p>`).join(''):'<p>Track a few days and patterns show up here — when you switch most, what you drift from, and how much time goes missing.</p>'}</div>`;
+  main.innerHTML=h;
+}
+function render(){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===view));
+  if(view==='now')renderNow();else if(view==='day')renderDay();else renderWeek()}
+
+/* ---------- events ---------- */
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;view=b.dataset.tab;if(view==='day')dayKey=today();window.scrollTo(0,0);render()});
+let mnT=0;
+main.addEventListener('input',e=>{if(e.target.id!=='mn'||!meta.running)return;meta.running.mn=e.target.value.trim()||undefined;clearTimeout(mnT);mnT=setTimeout(saveMeta,700)});
+main.addEventListener('click',e=>{const sb=e.target.closest('#mseg [data-m]');
+  if(sb&&meta.running){const r=meta.running,v=sb.dataset.m;r.m=r.m===v?undefined:v;saveMeta();
+    main.querySelectorAll('#mseg button').forEach(x=>x.classList.toggle('on',x.dataset.m===r.m));const mn=main.querySelector('#mn');mn.hidden=r.m!=='multi';if(!mn.hidden)mn.focus();return}
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='go')switchTo(b.dataset.id);
+  else if(a==='stop')switchTo(null);
+  else if(a==='still'){meta.running.c=Date.now();saveMeta();render()}
+  else if(a==='switched')switchedAt();
+  else if(a==='editrun')editRunning();
+  else if(a==='settings')settings();
+  else if(a==='cats')settings('cats');
+  else if(a==='cause')causeSheet(dayKey,b.dataset.id);
+  else if(a==='by'){totBy=b.dataset.v;render()}
+  else if(a==='wake')editWake(view==='day'?dayKey:today());
+  else if(a==='fillnow'){const s=untrackedSince();editEntry(today(),null,{s,e:Date.now()})}
+  else if(a==='fill')editEntry(dayKey,null,{s:+b.dataset.s,e:+b.dataset.e});
+  else if(a==='edit')editEntry(dayKey,b.dataset.id);
+  else if(a==='add'){const n=Date.now(),base=fromKey(dayKey).getTime()+12*36e5,s=dayKey===today()?n-18e5:base;editEntry(dayKey,null,{s,e:s+18e5})}
+  else if(a==='prev'||a==='next'){const d=fromKey(dayKey);d.setDate(d.getDate()+(a==='prev'?-1:1));dayKey=key(d);render()}
+  else if(a==='openday'){view='day';dayKey=b.dataset.k;render()}});
+setInterval(()=>{if(view!=='now'||!sheet.hidden)return;const r=meta.running,now=Date.now(),el=$('#el');
+  if(r&&meta.checkin&&now-r.c>meta.checkin*6e4&&!$('.banner'))return renderNow();
+  if(el){if(r)el.textContent=clock(now-r.s);else{const s=untrackedSince();if(s)el.textContent=clock(now-s)}}},1000);
+document.addEventListener('visibilitychange',async()=>{if(document.hidden||!sheet.hidden)return;
+  if(mode==='db'&&!Object.values(busy).some(Boolean)){const m=await load('meta');if(m&&Array.isArray(m.tasks)){meta=Object.assign(meta,m);migrate()}delete days[today()];await getDay(today())}render()});
+
+/* ---------- start ---------- */
+(async()=>{
+  try{for(let i=0;i<30&&!(window.claude&&window.claude.use);i++)await new Promise(r=>setTimeout(r,100));
+    if(window.claude&&window.claude.use){const to=new Promise(r=>setTimeout(()=>r(null),10000));
+      db=await Promise.race([window.claude.use('db'),to]);
+      if(db){const u=await Promise.race([window.claude.use('user'),to]);uid=u&&await u.id();if(uid)mode='db'}}}catch(e){mode='local'}
+  const m=await load('meta');if(m&&Array.isArray(m.tasks)&&m.tasks.length)meta=Object.assign(meta,m);
+  if(!meta.tasks.length)meta.tasks=DEF.map((n,i)=>({id:rid(),n,c:PAL[i]}));migrate();
+  await getDay(today());render();
+})();
+}
+</script>
+</body></html>
