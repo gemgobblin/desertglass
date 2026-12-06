@@ -110,6 +110,19 @@ h2{font-weight:800;font-stretch:112%;font-size:15px;margin:26px 0 8px;padding-to
 .mnote{margin-top:8px}.mnote[hidden]{display:none}
 .czw{display:grid;gap:8px}.czw[hidden]{display:none}
 .chip.add{border-style:dashed;color:var(--mut)}
+.pk{display:grid;gap:8px}.pks{min-height:44px;font-size:16px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--soft);width:100%}
+.pkl{font-size:12px;font-weight:700;color:var(--mut);margin-top:6px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+.tile{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;text-align:left}
+.tile i{width:10px;height:10px;border-radius:3px;background:var(--c)}.tile b{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tile span{color:var(--mut);font-size:13px}
+.tile.srch{border-left-color:var(--line);grid-template-columns:1fr;color:var(--mut)}
+.back{min-height:40px;color:var(--mut);font-weight:600;text-align:left}
+.pkh{display:flex;align-items:center;gap:8px;font-weight:800;font-stretch:112%;font-size:18px}.pkh i{width:12px;height:12px;border-radius:3px;background:var(--c)}
+.chip.gen{border-style:dashed}.chip.wide{width:100%;justify-content:center;min-height:44px;background:var(--glass2)}
+.chip small{color:var(--mut);font-weight:400;margin-left:4px}.chip.on small{color:#fff}
+.pkfoot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.selrow{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--soft);border-radius:12px}.selrow span{color:var(--mut);font-size:14px}.selrow b{flex:1;display:flex;align-items:center;gap:8px}.selrow b i{width:12px;height:12px;border-radius:3px;background:var(--c)}
+.blk.gen{border-left-style:dashed;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 22%,var(--bg)) 0 6px,color-mix(in srgb,var(--c) 12%,var(--bg)) 6px 12px)}
 .cal{position:relative;margin:6px 0 4px;user-select:none;-webkit-user-select:none}
 .hr{position:absolute;left:0;right:0;border-top:1px solid var(--line);height:0}.hr span{position:absolute;top:-8px;left:0;font-size:11px;color:var(--mut);background:var(--bg);padding-right:4px;white-space:nowrap}
 .cgap,.blk{position:absolute;left:3.6em;right:calc(var(--rw) + 4px)}
@@ -253,7 +266,7 @@ function calHtml(k,st){
   st.out.filter(x=>x.gap).forEach(x=>{h+=`<button class="cgap" data-act="fill" data-s="${x.s}" data-e="${x.e}" style="top:${y(x.s)}px;height:${Math.max(18,y(x.e)-y(x.s))}px"><span>Unaccounted · ${dur(x.e-x.s)} · tap to fill</span></button>`});
   const L=lanes(st.list);
   st.list.forEach(x=>{const ln=L.get(x),ht=Math.max(22,y(x.e)-y(x.s));
-    h+=`<div class="blk${x.run?' run':''}${ln.n>1?' ov':''}${ht<44?' sm':''}" data-id="${x.id}" style="top:${y(x.s)}px;height:${ht}px;--i:${ln.i};--n:${ln.n};--c:${tc(x.t)}">${x.run?'':'<div class="hT" aria-hidden="true"></div>'}<div class="bn">${esc(tn(x.t))}${x.m==='multi'?' ⇄':''}</div><div class="bt">${hm(x.s)}–${x.run?'now':hm(x.e)} · ${dur(x.e-x.s)}</div>${x.run?'':'<div class="hB" aria-hidden="true"></div>'}</div>`});
+    h+=`<div class="blk${x.run?' run':''}${task(x.t)?.gen?' gen':''}${ln.n>1?' ov':''}${ht<44?' sm':''}" data-id="${x.id}" style="top:${y(x.s)}px;height:${ht}px;--i:${ln.i};--n:${ln.n};--c:${tc(x.t)}">${x.run?'':'<div class="hT" aria-hidden="true"></div>'}<div class="bn">${esc(tn(x.t))}${x.m==='multi'?' ⇄':''}</div><div class="bt">${hm(x.s)}–${x.run?'now':hm(x.e)} · ${dur(x.e-x.s)}</div>${x.run?'':'<div class="hB" aria-hidden="true"></div>'}</div>`});
   evs.forEach(ev=>{h+=`<button class="cev" data-act="logev" data-s="${ev.s}" data-e="${ev.e}" data-n="${esc(ev.n)}" style="top:${y(ev.s)}px;height:${Math.max(22,y(ev.e)-y(ev.s))}px"><b>${esc(ev.n)}</b><span>${hm(ev.s)}</span></button>`});
   if(isT)h+=`<div class="nowl" style="top:${y(Date.now())}px"></div>`;
   return h+'</div>';
@@ -294,12 +307,12 @@ document.addEventListener('touchmove',e=>{if(drag&&drag.active)e.preventDefault(
 const task=id=>meta.tasks.find(t=>t.id===id);
 const cat=id=>meta.cats.find(c=>c.id===id);
 const topId=t=>{const c=t&&cat(t.cat);return c?(c.p||c.id):'_'};
-const tn=id=>task(id)?.n||'Deleted task';
+const tn=id=>{const t=task(id);if(!t)return 'Deleted task';return t.gen?catN(t.cat)+' · general':t.n};
 const tc=id=>{const t=task(id);if(!t)return '#888';if(meta.catColor!==false){const c=cat(topId(t));if(c&&c.c)return c.c}return t.c||'#888'};
 const live=inc=>meta.tasks.filter(t=>!t.del||t.id===inc);
 const catN=id=>{const c=cat(id);if(!c)return 'Other';const p=c.p&&cat(c.p);return p?p.n+' › '+c.n:c.n};
 const catC=id=>cat(id)?.c||'#888';
-function groupTasks(sel){const act=live().filter(t=>!t.del||t.id===sel),out=[];
+function groupTasks(sel){const act=live().filter(t=>(!t.del||t.id===sel)&&!t.gen),out=[];
   meta.cats.filter(c=>!c.p).forEach(c=>{const direct=act.filter(t=>t.cat===c.id),subs=meta.cats.filter(s=>s.p===c.id).map(s=>[s,act.filter(t=>t.cat===s.id)]).filter(x=>x[1].length);
     if(direct.length||subs.length)out.push({c,direct,subs})});
   const orphan=act.filter(t=>!cat(t.cat));if(orphan.length)out.push({c:{id:'_',n:'Other'},direct:orphan,subs:[]});return out}
@@ -318,7 +331,7 @@ function applyOutline(tree){const oldC=meta.cats,oldT=meta.tasks,used=new Set(),
   tree.forEach((top,i)=>{const oc=oldC.find(c=>!c.p&&lc(c.n)===lc(top.n)&&!cats.includes(c));const usedC=[...cats.map(c=>c.c),...tree.map(t=>oldC.find(c=>!c.p&&lc(c.n)===lc(t.n))?.c)].filter(Boolean);const tc0={id:oc?.id||rid(),n:top.n,c:oc?.c||PAL.find(x=>!usedC.includes(x))||PAL[i%PAL.length]};cats.push(tc0);
     top.kids.forEach(k=>{if(k.kids.length){const os=oldC.find(c=>c.p&&c.p===tc0.id&&lc(c.n)===lc(k.n));const sc={id:os?.id||rid(),n:k.n,p:tc0.id};cats.push(sc);k.kids.forEach(t=>place(t.n,sc.id))}
       else place(k.n,tc0.id)})});
-  oldT.forEach(t=>{if(!used.has(t.id))t.del=1});meta.cats=cats}
+  oldT.forEach(t=>{if(t.gen){if(!cats.some(c=>c.id===t.cat))t.del=1;return}if(!used.has(t.id))t.del=1});meta.cats=cats}
 function migrate(){
   if(!Array.isArray(meta.cats)){meta.cats=DEFCAT.map(n=>({id:rid(),n}));meta.tasks.forEach(t=>{if(t.cat==null&&DEFMAP[t.n]!=null)t.cat=meta.cats[DEFMAP[t.n]].id})}
   if(!Array.isArray(meta.causes))meta.causes=DEFCAUSE.slice();
@@ -360,7 +373,7 @@ async function switchTo(tid,at=Date.now()){
     const end=Math.min(Math.max(at,r.s),Date.now());
     if(end-r.s>=15e3){const e={id:rid(),t:r.t,s:r.s,e:end,m:r.m,mn:r.mn};d.entries.push(e);d.entries.sort((a,b)=>a.s-b.s);saveDay(k);ended={k,id:e.id,t:r.t,ms:end-r.s}}}
   else undo={meta:clone(meta)};
-  meta.running=tid?{t:tid,s:at,c:at}:null;saveMeta();render();
+  meta.running=tid?{t:tid,s:at,c:at}:null;bump(tid);saveMeta();render();
   if(ended)showToast(`<span>Left <b>${esc(tn(ended.t))}</b> after ${dur(ended.ms)}. Why?</span><div class="row">${Object.entries(REASONS).map(([v,l])=>`<button data-r="${v}">${l}</button>`).join('')}<button data-r="undo">Undo</button></div>`,ended);
   else if(tid)showToast(`<span>Tracking <b>${esc(tn(tid))}</b>.</span><div class="row"><button data-r="undo">Undo</button></div>`);
 }
@@ -376,29 +389,50 @@ $('#toast').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if
   if(ctx){const e2=dayOf(ctx.k).entries.find(x=>x.id===ctx.id);if(e2){e2.r=v;saveDay(ctx.k);if(view!=='now')render()}}
   hideToast();if(ctx&&v!=='done')causeSheet(ctx.k,ctx.id,true)});
 const sheet=$('#sheet'),pane=$('#pane');
-function openSheet(h,bind){pane.innerHTML=h;sheet.hidden=false;bind&&bind(pane);const f=pane.querySelector('.chip.on,.chip,input');f&&f.focus({preventScroll:true})}
+function openSheet(h,bind){pane.innerHTML=h;sheet.hidden=false;bind&&bind(pane);pane.scrollTop=0}
 function closeSheet(){sheet.hidden=true;pane.innerHTML=''}
 sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet()});
-const chipH=(t,on)=>`<button class="chip${on?' on':''}" style="--c:${tc(t.id)}" data-t="${t.id}"><i></i>${esc(t.n)}</button>`;
-const catOptsQ=()=>`${meta.cats.filter(c=>!c.p).map(c=>`<option value="${c.id}">${esc(c.n)}</option>${meta.cats.filter(s=>s.p===c.id).map(s=>`<option value="${s.id}">${esc(c.n)} › ${esc(s.n)}</option>`).join('')}`).join('')}<option value="">No category</option><option value="__new">+ New category…</option>`;
-const chips=(sel,inc)=>`<div class="chips tchips">${groupTasks(sel).map(g=>`<span class="chd">${esc(g.c.n)}</span>${g.direct.map(t=>chipH(t,t.id===sel)).join('')}${g.subs.map(([s,ts])=>`<span class="chd sub">${esc(s.n)}</span>${ts.map(t=>chipH(t,t.id===sel)).join('')}`).join('')}`).join('')}<span class="chd"></span><button class="chip add" data-new>+ New</button><button class="chip add" data-edit>✎ Edit tasks & categories</button></div>
-<div class="newt" hidden><b>New task</b><input type="text" id="ntn" placeholder="Task name, e.g. Workout"><label>Category<select id="ntc">${catOptsQ()}</select></label><input type="text" id="ncn" placeholder="New category name" hidden><p class="err" id="nte"></p><div class="row"><button class="ghost" id="ntx">Cancel</button><button class="pri" id="ntok">Add task</button></div></div>`;
-function bindChips(p,cb,reopen){const box=p.querySelector('.tchips'),nf=p.querySelector('.newt');
-  box.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
-    if(b.hasAttribute('data-new')){nf.hidden=false;nf.querySelector('#ntn').focus();return}
-    if(b.hasAttribute('data-edit')){closeSheet();settings('cats',reopen);return}
-    box.querySelectorAll('.chip[data-t]').forEach(c=>c.classList.toggle('on',c===b));cb(b.dataset.t)});
+const chipH=(t,on)=>`<button class="chip${on?' on':''}${t.gen?' gen':''}" style="--c:${tc(t.id)}" data-t="${t.id}"><i></i>${esc(tn(t.id))}</button>`;
+const catOptsQ=pre=>`${meta.cats.filter(c=>!c.p).map(c=>`<option value="${c.id}"${c.id===pre?' selected':''}>${esc(c.n)}</option>${meta.cats.filter(s=>s.p===c.id).map(s=>`<option value="${s.id}"${s.id===pre?' selected':''}>${esc(c.n)} › ${esc(s.n)}</option>`).join('')}`).join('')}<option value="">No category</option><option value="__new">+ New category…</option>`;
+function recentTasks(n){const ids=(meta.recent||[]).filter(id=>{const t=task(id);return t&&!t.del});const extra=live().filter(t=>!t.del&&!t.gen&&!ids.includes(t.id)).map(t=>t.id);return[...ids,...extra].slice(0,n)}
+function bump(id){if(id)meta.recent=[id,...(meta.recent||[]).filter(x=>x!==id)].slice(0,12)}
+function ensureGen(cid){let t=meta.tasks.find(x=>x.gen&&x.cat===cid);if(t){t.del=undefined}else{t={id:rid(),n:catN(cid),cat:cid,gen:1,c:catC(cid)};meta.tasks.push(t)}saveMeta();return t.id}
+const tileH=g=>{const n=g.direct.length+g.subs.reduce((a,x)=>a+x[1].length,0);return `<button class="tile" data-cat="${g.c.id}" style="--c:${g.c.c||'#888'}"><i></i><b>${esc(g.c.n)}</b><span>${n}</span></button>`};
+const chips=(sel)=>`<div class="pk">
+  <input type="search" class="pks" placeholder="Search all tasks…" aria-label="Search tasks" enterkeyhint="search">
+  <div class="pkmain"><div class="pkl">Recent</div><div class="chips">${recentTasks(8).map(id=>chipH(task(id),id===sel)).join('')}</div>
+  <div class="pkl">Categories</div><div class="tiles">${groupTasks().map(tileH).join('')}</div></div>
+  <div class="pkcat" hidden></div><div class="pkres chips" hidden></div>
+  <div class="pkfoot"><button class="link" type="button" data-new>+ New task</button><button class="link" type="button" data-edit>Edit categories & tasks</button></div>
+  <div class="newt" hidden><b>New task</b><input type="text" id="ntn" placeholder="Task name, e.g. Workout"><label>Category<select id="ntc">${catOptsQ()}</select></label><input type="text" id="ncn" placeholder="New category name" hidden><p class="err" id="nte"></p><div class="row"><button class="ghost" type="button" id="ntx">Cancel</button><button class="pri" type="button" id="ntok">Add task</button></div></div></div>`;
+function bindChips(p,cb,reopen,openCat){const pk=p.querySelector('.pk'),main=pk.querySelector('.pkmain'),pc=pk.querySelector('.pkcat'),res=pk.querySelector('.pkres'),q=pk.querySelector('.pks'),nf=pk.querySelector('.newt');let curCat=null;
+  const pick=id=>{pk.querySelectorAll('.chip[data-t]').forEach(c=>c.classList.toggle('on',c.dataset.t===id));cb(id)};
+  const showCat=cid=>{const g=groupTasks().find(x=>x.c.id===cid);if(!g)return;curCat=cid;
+    pc.innerHTML=`<button class="back" type="button">‹ All categories</button><div class="pkh" style="--c:${g.c.c||'#888'}"><i></i>${esc(g.c.n)}</div>
+    ${cid!=='_'?`<button class="chip gen wide" type="button" data-genc="${cid}" style="--c:${g.c.c||'#888'}">Just “${esc(g.c.n)}” for now. Add the details later</button>`:''}
+    <div class="chips">${g.direct.map(t=>chipH(t,false)).join('')}</div>${g.subs.map(([s,ts])=>`<div class="pkl">${esc(s.n)}</div><div class="chips">${ts.map(t=>chipH(t,false)).join('')}</div>`).join('')}`;
+    main.hidden=true;res.hidden=true;pc.hidden=false;pk.scrollIntoView({block:'nearest'})};
+  const home=()=>{curCat=null;pc.hidden=true;res.hidden=true;main.hidden=false;q.value=''};
+  pk.addEventListener('click',e=>{const t=e.target.closest('[data-t]'),g=e.target.closest('[data-genc]'),tl=e.target.closest('[data-cat]');
+    if(t)return pick(t.dataset.t);if(g)return pick(ensureGen(g.dataset.genc));if(tl)return showCat(tl.dataset.cat);
+    if(e.target.closest('.back'))return home();
+    if(e.target.closest('[data-new]')){nf.hidden=false;const s=nf.querySelector('#ntc');s.innerHTML=catOptsQ(curCat);nf.querySelector('#ntn').focus();return}
+    if(e.target.closest('[data-edit]')){closeSheet();settings('cats',reopen);return}});
+  q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();if(!v)return home();
+    const hits=live().filter(t=>!t.del&&!t.gen&&(t.n.toLowerCase().includes(v)||catN(t.cat).toLowerCase().includes(v)));
+    res.innerHTML=hits.length?hits.map(t=>chipH(t,false).replace('</button>',`<small>${esc(catN(t.cat))}</small></button>`)).join(''):'<span class="note">No match. Use “+ New task” to add it.</span>';
+    main.hidden=true;pc.hidden=true;res.hidden=false});
   const sel=nf.querySelector('#ntc'),ncn=nf.querySelector('#ncn');
   sel.onchange=()=>{ncn.hidden=sel.value!=='__new';if(!ncn.hidden)ncn.focus()};
   nf.querySelector('#ntx').onclick=()=>{nf.hidden=true};
   nf.querySelector('#ntok').onclick=()=>{const n=nf.querySelector('#ntn').value.trim();if(!n)return nf.querySelector('#nte').textContent='Give it a name.';
     let cid=sel.value||undefined;
     if(cid==='__new'){const cn=ncn.value.trim();if(!cn)return nf.querySelector('#nte').textContent='Name the new category.';const c={id:rid(),n:cn,c:PAL.find(x=>!meta.cats.some(k=>k.c===x))||PAL[0]};meta.cats.push(c);cid=c.id}
-    const t={id:rid(),n,c:PAL[meta.tasks.length%PAL.length],cat:cid};meta.tasks.push(t);saveMeta();
-    box.querySelectorAll('.chip[data-t]').forEach(c=>c.classList.remove('on'));
-    box.querySelector('[data-new]').insertAdjacentHTML('beforebegin',chipH(t,true));cb(t.id);
-    nf.hidden=true;nf.querySelector('#ntn').value='';ncn.value='';ncn.hidden=true;sel.innerHTML=catOptsQ()}}
+    const t={id:rid(),n,c:PAL[meta.tasks.length%PAL.length],cat:cid};meta.tasks.push(t);saveMeta();nf.hidden=true;nf.querySelector('#ntn').value='';ncn.value='';ncn.hidden=true;
+    pc.hidden=true;main.hidden=true;res.hidden=false;res.innerHTML=chipH(t,true);cb(t.id)};
+  if(openCat)showCat(openCat);
+}
 
 const causeChips=cur=>`<div class="chips" id="czc">${meta.causes.map(c=>`<button class="chip${c===cur?' on':''}" style="--c:var(--red)" data-cz="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
 function bindCause(p){const inp=p.querySelector('#cz');p.querySelector('#czc').addEventListener('click',e=>{const b=e.target.closest('[data-cz]');if(!b)return;
@@ -410,16 +444,28 @@ function causeSheet(k,id,moment){const d=dayOf(k),e=d.entries.find(x=>x.id===id)
     bindCause(p);p.querySelector('#cx').onclick=closeSheet;
     p.querySelector('#ok').onclick=async()=>{const dd=await getDay(k),x=dd.entries.find(y=>y.id===id);if(x){x.cz=p.querySelector('#cz').value.trim()||undefined;saveDay(k)}closeSheet();render()}})}
 const modeSeg=m=>`<div class="seg" id="mseg">${Object.entries(MODES).map(([v,l])=>`<button type="button" data-m="${v}" class="${m===v?'on':''}">${l}</button>`).join('')}</div>`;
+function quickFill(k,pre){
+  openSheet(`<h3>${pre.title?'Log “'+esc(pre.title)+'”':'What were you doing?'}</h3>
+  <div class="two"><label>From<input type="time" id="fs" value="${tv(pre.s)}"></label><label>To<input type="time" id="fe" value="${tv(pre.e)}"></label></div>
+  <p class="note">Tap a task to log it. Or pick a category, then “Just … for now” to add the details later.</p><p class="err" id="er"></p>${chips(null)}`,p=>{
+    bindChips(p,async tid=>{const s=parseT(k,p.querySelector('#fs').value),en=parseT(k,p.querySelector('#fe').value),er=p.querySelector('#er');
+      if(en<=s){er.textContent='End needs to be after start.';er.scrollIntoView({block:'nearest'});return}
+      const dd=await getDay(k);undo={meta:clone(meta),k,day:clone(dd)};dd.entries.push({id:rid(),t:tid,s,e:en});dd.entries.sort((a,b)=>a.s-b.s);bump(tid);saveMeta();saveDay(k);closeSheet();render();
+      showToast(`<span>Logged <b>${esc(tn(tid))}</b> ${hm(s)}–${hm(en)}.</span><div class="row"><button data-r="undo">Undo</button></div>`)},()=>quickFill(k,pre))})}
 function editEntry(k,id,pre){
-  const d=dayOf(k),e=id?d.entries.find(x=>x.id===id):pre;if(!e)return;let sel=e.t||null,fm=e.m;
-  openSheet(`<h3>${id?'Edit block':e.title?'Log “'+esc(e.title)+'”':'What were you doing?'}</h3>${chips(sel,e.t)}
+  if(!id)return quickFill(k,pre);
+  const d=dayOf(k),e=d.entries.find(x=>x.id===id);if(!e)return;let sel=e.t||null,fm=e.m;
+  const curT=task(sel),selName=()=>`<div class="selrow"><span>Task</span><b id="seln" style="--c:${sel?tc(sel):'#888'}"><i></i>${esc(sel?tn(sel):'None')}</b><button class="link" type="button" id="chg">Change</button></div>`;
+  openSheet(`<h3>Edit block</h3>${selName()}<div id="pkw"${curT&&!curT.gen?' hidden':''}>${chips(sel)}</div>
   <div class="two"><label>From<input type="time" id="fs" value="${tv(e.s)}"></label><label>To<input type="time" id="fe" value="${tv(e.e)}"></label></div>
   ${id?'':'<p class="note">Fill just part of the gap if you only remember some of it — the rest stays gray.</p>'}
   ${modeSeg(fm)}<input type="text" id="mn" class="mnote" value="${esc(e.mn||'')}" placeholder="Multitasking with what? e.g. TV + email"${fm==='multi'?'':' hidden'}>
   <label>Why did it end?<select id="fr"><option value="">—</option>${Object.entries(REASONS).map(([v,l])=>`<option value="${v}"${e.r===v?' selected':''}>${l}</option>`).join('')}</select></label>
   <div id="czw"${e.r==='int'||e.r==='drift'?'':' hidden'} class="czw"><span class="note">What caused it?</span>${causeChips(e.cz)}<input type="text" id="cz" value="${esc(e.cz||'')}" placeholder="In your own words"></div>
   <p class="err" id="er"></p><div class="row">${id?'<button class="ghost danger" id="del">Delete</button>':''}<button class="ghost" id="cx">Cancel</button><button class="pri" id="ok">Save</button></div>`,p=>{
-    bindChips(p,v=>sel=v,()=>editEntry(k,id,pre));p.querySelector('#cx').onclick=closeSheet;bindCause(p);
+    const pkw=p.querySelector('#pkw');p.querySelector('#chg').onclick=()=>{pkw.hidden=!pkw.hidden};
+    bindChips(p,v=>{sel=v;const sn=p.querySelector('#seln');sn.style.setProperty('--c',tc(v));sn.innerHTML='<i></i>'+esc(tn(v));if(!task(v)?.gen)pkw.hidden=true},()=>editEntry(k,id,pre),curT&&curT.gen?curT.cat:null);
+    p.querySelector('#cx').onclick=closeSheet;bindCause(p);
     p.querySelector('#mseg').addEventListener('click',ev=>{const b=ev.target.closest('[data-m]');if(!b)return;fm=fm===b.dataset.m?undefined:b.dataset.m;
       p.querySelectorAll('#mseg button').forEach(x=>x.classList.toggle('on',x.dataset.m===fm));p.querySelector('#mn').hidden=fm!=='multi'});
     p.querySelector('#fr').onchange=ev=>{p.querySelector('#czw').hidden=!['int','drift'].includes(ev.target.value)};
@@ -428,7 +474,7 @@ function editEntry(k,id,pre){
       const dd=await getDay(k),r=p.querySelector('#fr').value||undefined;
       const o={t:sel,s,e:en,r,m:fm,mn:fm==='multi'?(p.querySelector('#mn').value.trim()||undefined):undefined,cz:r&&r!=='done'?(p.querySelector('#cz').value.trim()||undefined):undefined};
       if(id)Object.assign(dd.entries.find(x=>x.id===id),o);else dd.entries.push({id:rid(),...o});
-      dd.entries.sort((a,b)=>a.s-b.s);saveDay(k);closeSheet();render()};
+      dd.entries.sort((a,b)=>a.s-b.s);bump(sel);saveMeta();saveDay(k);closeSheet();render()};
     const del=p.querySelector('#del');if(del)del.onclick=()=>{d.entries=d.entries.filter(x=>x.id!==id);saveDay(k);closeSheet();render()};
   });
 }
@@ -535,12 +581,11 @@ function renderNow(){
   else{const s=untrackedSince();
     h+=`<section class="cur"><div class="lbl">Nothing running</div><div id="el" class="big${s?' red':''}">${s?clock(now-s):'0:00'}</div><div class="sub">${s?`untracked since ${hm(s)} · <button class="link" data-act="fillnow">fill it in</button>`:'Tap what you’re doing to start the clock.'}</div></section>`;
     if(d.wake==null&&!d.entries.length)h+=`<div class="card"><b>When did you start your day?</b><span class="sub">Set it and the whole morning shows up — gaps included — so you can fill in where it went.</span><button class="pri" data-act="wake">Set start time</button></div>`}
-  const groups=groupTasks(),col=collapsed();
-  const btn=t=>`<button class="task${r&&r.t===t.id?' on':''}" style="--c:${tc(t.id)}" data-act="go" data-id="${t.id}"><i></i><span>${esc(t.n)}</span></button>`;
-  h+=`<div class="grid">${groups.map(g=>{const all=[...g.direct,...g.subs.flatMap(x=>x[1])],shut=col.includes(g.c.id),has=r&&all.some(t=>t.id===r.t);
-    return `<button class="cathd" data-act="col" data-id="${g.c.id}" aria-expanded="${!shut}" style="--c:${g.c.c||'#888'}"><i></i>${esc(g.c.n)}<span>${shut?all.length+' tasks'+(has?' · running':''):''}</span><b>${shut?'▸':'▾'}</b></button>`+
-      (shut?'':g.direct.map(btn).join('')+g.subs.map(([s,ts])=>`<div class="subhd">${esc(s.n)}</div>`+ts.map(btn).join('')).join(''))}).join('')}</div>
-  <div class="row2">${r?'<button class="ghost" data-act="stop">Stop tracking</button>':''}<button class="ghost" data-act="cats">Edit categories & tasks</button></div>
+  const rec=recentTasks(6);if(r&&!rec.includes(r.t))rec.unshift(r.t);
+  const btn=t=>`<button class="task${r&&r.t===t.id?' on':''}" style="--c:${tc(t.id)}" data-act="go" data-id="${t.id}"><i></i><span>${esc(tn(t.id))}</span></button>`;
+  h+=`<div class="pkl" style="margin-top:20px">Quick switch</div><div class="grid" style="margin-top:6px">${rec.slice(0,6).map(id=>btn(task(id))).join('')}</div>
+  <div class="pkl" style="margin-top:16px">Everything else</div><div class="tiles">${groupTasks().map(tileH).join('').replace(/class="tile"/g,'class="tile" data-act="pickcat"')}<button class="tile srch" data-act="pickcat" data-cat=""><b>Search…</b></button></div>
+  <div class="row2">${r?'<button class="ghost" data-act="stop">Stop tracking</button>':''}</div>
   <div class="mini"><div><b>${dur(st.tracked)}</b><span>tracked today</span></div><div><b class="red">${dur(st.gap)}</b><span>unaccounted</span></div><div><b>${st.sw}</b><span>switches</span></div></div>`;
   main.innerHTML=h;
 }
@@ -552,20 +597,22 @@ async function renderDay(){
   if(st.start==null){main.innerHTML=h+`<p class="empty">Nothing logged this day.</p><button class="ghost" data-act="wake">Set when the day started</button>`;return}
   h+=`<div class="strip">${stripHtml(st.out)}</div><div class="ends"><span>${hm(st.start)}</span><span>${isT?'now':hm(st.end)}</span></div>
   <div class="mini"><div><b>${dur(st.tracked)}</b><span>tracked</span></div><div><b class="red">${dur(st.gap)}</b><span>unaccounted</span></div><div><b>${st.sw}</b><span>switches${st.tracked>36e5?' · '+(st.sw/(st.tracked/36e5)).toFixed(1)+'/hr':''}</span></div></div>`;
+  const rv=st.list.filter(x=>!x.run&&(x.r==='int'||x.r==='drift')&&!x.cz);
+  const nd=st.list.filter(x=>!x.run&&task(x.t)?.gen);
+  if(nd.length)h+=`<h2>Needs detail <span class="sub" style="font-weight:400">— which part of it?</span></h2>${nd.map(x=>`<button class="rv" data-act="edit" data-id="${x.id}"><b>${esc(catN(task(x.t).cat))} · ${hm(x.s)}–${hm(x.e)}</b><span style="color:var(--glass)">add detail</span></button>`).join('')}`;
+  if(rv.length)h+=`<h2>End-of-day review <span class="sub" style="font-weight:400">— what pulled you away?</span></h2>${rv.map(x=>`<button class="rv" data-act="cause" data-id="${x.id}"><b>${esc(tn(x.t))} · ${hm(x.e)}</b><span>${REASONS[x.r]} — add cause</span></button>`).join('')}`;
+  const tog=`<span class="togl"><button data-act="dm" data-v="cal" class="${dayMode==='cal'?'on':''}">Blocks</button><button data-act="dm" data-v="list" class="${dayMode==='list'?'on':''}">List</button></span>`;
+  if(dayMode==='cal'){if(gcalOn()&&!gEvents[k])loadEvents(k);
+    h+=`<h2>Timeline${tog}</h2><p class="note">Tap a gap to fill it. Hold and drag a block to move it, or drag its edge to resize.${gcalOn()?' Dashed blocks on the right are calendar events. Tap one to log it.':''}</p>${calHtml(k,st)}`}
+  else h+=`<h2>Timeline${tog}</h2>${st.out.map(x=>x.gap
+    ?`<button class="tl gap" data-act="fill" data-s="${x.s}" data-e="${x.e}"><span class="t">${hm(x.s)}</span><span class="bar"></span><span class="nm">Unaccounted<em>tap to fill in</em></span><span class="d">${dur(x.e-x.s)}</span></button>`
+    :`<button class="tl" style="--c:${tc(x.t)}" data-act="${x.run?'editrun':'edit'}" data-id="${x.id}"><span class="t">${hm(x.s)}</span><span class="bar"></span><span class="nm">${esc(tn(x.t))}${x.run?'<em>running now</em>':noteLine(x)?`<em>${noteLine(x)}</em>`:''}</span><span class="d">${dur(x.e-x.s)}</span></button>`).join('')}`;
+  h+=`<div class="row2"><button class="ghost" data-act="add">+ Add a block</button><button class="ghost" data-act="wake">Day start</button></div>`;
   const src=totBy==='cat'?st.byc:totBy==='sub'?st.bys:st.by,tot=Object.entries(src);if(st.gap)tot.push(['gap',st.gap]);tot.sort((a,b)=>b[1]-a[1]);const mx=Math.max(1,...tot.map(x=>x[1]));
   const nm=t=>t==='gap'?'Unaccounted':totBy!=='task'?esc(t==='_'?'Other':catN(t)):esc(tn(t)),col=t=>t==='gap'?'':totBy!=='task'?(t==='_'?'#888':catC(cat(t)?.p||t)):tc(t);
   h+=`<h2>Where it went<span class="togl"><button data-act="by" data-v="task" class="${totBy==='task'?'on':''}">Task</button><button data-act="by" data-v="sub" class="${totBy==='sub'?'on':''}">Subcategory</button><button data-act="by" data-v="cat" class="${totBy==='cat'?'on':''}">Category</button></span></h2>${tot.map(([t,m])=>`<div class="tot"><span${t==='gap'?' class="red"':''}>${nm(t)}</span><div class="tb"><i class="${t==='gap'?'g':''}" style="width:${m/mx*100}%;background:${col(t)}"></i></div><b>${dur(m)}</b></div>`).join('')}`;
   const bits=[];if(st.foc)bits.push(`Full focus ${dur(st.foc)}`);if(st.mul)bits.push(`Multitasking ${dur(st.mul)}`);if(st.longest)bits.push(`longest stretch ${dur(st.longest)}`);if(st.int)bits.push(`${st.int} interrupted`);if(st.drift)bits.push(`${st.drift} drifted`);
   if(bits.length)h+=`<p class="sub">${bits.join(' · ')}</p>`;
-  const rv=st.list.filter(x=>!x.run&&(x.r==='int'||x.r==='drift')&&!x.cz);
-  if(rv.length)h+=`<h2>End-of-day review <span class="sub" style="font-weight:400">— what pulled you away?</span></h2>${rv.map(x=>`<button class="rv" data-act="cause" data-id="${x.id}"><b>${esc(tn(x.t))} · ${hm(x.e)}</b><span>${REASONS[x.r]} — add cause</span></button>`).join('')}`;
-  const tog=`<span class="togl"><button data-act="dm" data-v="cal" class="${dayMode==='cal'?'on':''}">Blocks</button><button data-act="dm" data-v="list" class="${dayMode==='list'?'on':''}">List</button></span>`;
-  if(dayMode==='cal'){if(gcalOn()&&!gEvents[k])loadEvents(k);
-    h+=`<h2>Timeline${tog}</h2><p class="note">Drag a block to move it, or drag its top or bottom edge to change the length. On a phone, press and hold a block first. Tap a block to edit it, or tap a gray gap to fill it.${gcalOn()?' Dashed blocks on the right are calendar events. Tap one to log it.':''}</p>${calHtml(k,st)}`}
-  else h+=`<h2>Timeline${tog}</h2>${st.out.map(x=>x.gap
-    ?`<button class="tl gap" data-act="fill" data-s="${x.s}" data-e="${x.e}"><span class="t">${hm(x.s)}</span><span class="bar"></span><span class="nm">Unaccounted<em>tap to fill in</em></span><span class="d">${dur(x.e-x.s)}</span></button>`
-    :`<button class="tl" style="--c:${tc(x.t)}" data-act="${x.run?'editrun':'edit'}" data-id="${x.id}"><span class="t">${hm(x.s)}</span><span class="bar"></span><span class="nm">${esc(tn(x.t))}${x.run?'<em>running now</em>':noteLine(x)?`<em>${noteLine(x)}</em>`:''}</span><span class="d">${dur(x.e-x.s)}</span></button>`).join('')}`;
-  h+=`<div class="row2"><button class="ghost" data-act="add">+ Add a block</button><button class="ghost" data-act="wake">Day start</button></div>`;
   main.innerHTML=h;bindCal();
 }
 async function renderWeek(){
@@ -607,6 +654,7 @@ main.addEventListener('click',e=>{const sb=e.target.closest('#mseg [data-m]');
   else if(a==='editrun')editRunning();
   else if(a==='settings')settings();
   else if(a==='cats')settings('cats');
+  else if(a==='pickcat'){const cid=b.dataset.cat;const open=()=>openSheet(`<h3>What are you doing now?</h3>${chips(meta.running?.t)}`,p=>{bindChips(p,id=>{closeSheet();switchTo(id)},open,cid||null);if(!cid)p.querySelector('.pks').focus()});open()}
   else if(a==='sync')gSync(true);
   else if(a==='dm'){dayMode=b.dataset.v;ls('ta:dm',dayMode);render()}
   else if(a==='logev')editEntry(dayKey,null,{s:+b.dataset.s,e:+b.dataset.e,title:b.dataset.n});

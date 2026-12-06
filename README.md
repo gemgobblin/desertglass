@@ -11,6 +11,7 @@ Time usually disappears in the gaps between tasks: the quick phone check, the ha
 ## Features
 
 ### Now
+- **Quick switch:** your 6 most recent tasks as big one-tap buttons. **Everything else** sits in category tiles: tap one, then tap the task. Search finds any task by name.
 - **One-tap switching.** Tap a task and the previous one stops automatically. You never stop a timer by hand.
 - **Big live clock** for the current block. When nothing is running, untracked time counts up in red.
 - **Full focus or multitasking.** Mark each block, and note what else you're doing (e.g. "TV + email").
@@ -23,7 +24,7 @@ Time usually disappears in the gaps between tasks: the quick phone check, the ha
 - **Day strip** from when your day started until now, with lost time shown as hatched gray gaps.
 - **Blocks timeline:** a calendar-style view of your day. Drag a block to move it, or drag its top or bottom edge to change the length (on a phone, press and hold first). Blocks snap to their neighbours' edges, and every move can be undone. A **List** view is also available.
 - **Google Calendar events** (GitHub version) show as dashed blocks beside your timeline. Tap one to log it as time. It's read-only, so your calendar is never changed.
-- **Tap a gap to fill it in.** You can fill just the part you remember.
+- **Tap a gap to fill it in:** set the times, then tap a task to log it, with no Save button. Not sure of the specifics? Pick a category and tap **Just “Work” for now**. It shows up under **Needs detail** so you can refine it later.
 - **Tap any block to edit it:** task, times, focus mode, reason and cause.
 - **Totals by task, subcategory or category**, plus switches per hour, longest focus stretch, and focus vs. multitasking time.
 - **End-of-day review** lists every interruption or drift still missing a cause.
