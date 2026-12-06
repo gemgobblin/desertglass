@@ -51,8 +51,20 @@ Open the GitHub Pages link in your browser, then use **Add to Home Screen**. It 
 
 ## Data & sync
 
-- **Hosted on GitHub Pages:** data is saved in your browser's local storage on **each device separately**. Clearing browser data erases it, so use **Settings → Copy my data** now and then to keep a backup.
+- **Hosted on GitHub Pages:** data is saved on the device and synced through **Google Drive**, in a file called `desert-glass-data.json` in your Drive. Connect once on each device in **Settings → Sync & backup**. It syncs when the app opens, when you come back to it, and a few seconds after each change. If two devices change the same day, the most recent save wins.
 - **Run inside Claude:** data syncs privately to your Claude account across devices.
+- **Moving data between copies:** use **Settings → Copy my data** in one copy, then **Import data** in the other.
+
+### Google Drive setup (one time)
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), open the project you use for Citrine, or create one with the **Google Drive API** enabled.
+2. Go to **APIs & Services → Credentials** and open your **OAuth 2.0 Client ID** (type: Web application).
+3. Under **Authorized JavaScript origins**, add `https://<username>.github.io` and save.
+4. If the OAuth consent screen is in *Testing*, make sure your Google account is listed as a test user.
+5. Copy the client ID. Either paste it into `GOOGLE_CLIENT_ID` near the top of the Drive sync section in `index.html` (then every device has it), or enter it in **Settings → Sync & backup** on each device.
+6. Tap **Connect Google Drive** and sign in.
+
+The app only asks for the `drive.file` permission, which means it can see only the files it created itself, not the rest of your Drive.
 
 ## Tech
 

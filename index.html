@@ -105,6 +105,7 @@ h2{font-weight:800;font-stretch:112%;font-size:15px;margin:26px 0 8px;padding-to
 .mnote{margin-top:8px}.mnote[hidden]{display:none}
 .czw{display:grid;gap:8px}.czw[hidden]{display:none}
 .chip.add{border-style:dashed;color:var(--mut)}
+.sync{font-size:12px;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:0 10px;min-height:32px;white-space:nowrap}.sync.bad{color:var(--red);border-color:var(--red)}
 .newt{display:grid;gap:8px;padding:12px;background:var(--soft);border-radius:12px}.newt[hidden],#ncn[hidden]{display:none}
 .cathd{grid-column:1/-1;font-size:13px;color:var(--mut);font-weight:600;margin:8px 0 -2px}
 .trow select{grid-column:2;min-height:38px;font-size:14px}
@@ -153,12 +154,47 @@ async function load(k){let v=null;try{v=JSON.parse(localStorage.getItem('ta:'+k)
   if(mode==='db'){try{const r=unwrap(await ref(k).get());if(r)v=r}catch(e){}}
   return v}
 const pend={},busy={};
-function save(k,v){const c=clone(v);try{localStorage.setItem('ta:'+k,JSON.stringify(c))}catch(e){}if(mode!=='db')return;pend[k]=c;flush(k)}
+function save(k,v){v.u=Date.now();const c=clone(v);try{localStorage.setItem('ta:'+k,JSON.stringify(c))}catch(e){}if(mode!=='db'){queueG();return}pend[k]=c;flush(k)}
 async function flush(k){if(busy[k])return;busy[k]=1;while(pend[k]!==undefined){const v=pend[k];delete pend[k];try{await ref(k).set(v)}catch(e){showToast('<span>Couldn’t sync just now — saved on this device.</span>')}}busy[k]=0}
 const saveMeta=()=>save('meta',meta);
 const saveDay=k=>save('d-'+k,days[k]);
 async function getDay(k){if(days[k])return days[k];const v=await load('d-'+k);days[k]=v&&Array.isArray(v.entries)?v:{wake:null,entries:[]};return days[k]}
 const dayOf=k=>days[k]||{wake:null,entries:[]};
+
+
+/* ---------- Google Drive sync (used when hosted outside Claude, e.g. GitHub Pages) ---------- */
+const GOOGLE_CLIENT_ID=''; // optional: paste your OAuth client ID here, or enter it in Settings on each device
+const GFILE='desert-glass-data.json';
+let gTok=null,gExp=0,gFile=null,gBusy=false,gDirty=false,gT=0,syncTxt='Tap to sync',syncBad=false;
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}};
+const gcid=()=>GOOGLE_CLIENT_ID||ls('ta:gcid')||'';
+const gOn=()=>mode!=='db'&&!!gcid()&&ls('ta:gon')==='1';
+function queueG(){if(!gOn())return;clearTimeout(gT);gT=setTimeout(()=>gSync(false),2500)}
+function setSync(t,bad){syncTxt=t;syncBad=!!bad;const el=document.getElementById('sy');if(el){el.textContent=t;el.classList.toggle('bad',syncBad)}}
+function loadGis(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>rej(new Error('Couldn’t load Google sign-in'));document.head.appendChild(s)})}
+async function gToken(interactive){if(gTok&&Date.now()<gExp-6e4)return gTok;await loadGis();
+  return new Promise((res,rej)=>{const c=google.accounts.oauth2.initTokenClient({client_id:gcid(),scope:'https://www.googleapis.com/auth/drive.file',
+    callback:r=>{if(r.error)return rej(r);gTok=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1e3;ls('ta:gon','1');res(gTok)},error_callback:rej});
+    c.requestAccessToken({prompt:interactive?'':'none'})})}
+function allLocal(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k==='ta:meta'||k.startsWith('ta:d-')){try{o[k.slice(3)]=JSON.parse(localStorage.getItem(k))}catch(e){}}}}catch(e){}return o}
+function applyLocal(k,v){ls('ta:'+k,JSON.stringify(v));if(k==='meta'){meta=Object.assign(meta,v);migrate()}else if(k.startsWith('d-')&&Array.isArray(v.entries))days[k.slice(2)]=v}
+async function gSync(interactive){
+  if(mode==='db'||!gcid())return;if(gBusy){gDirty=true;return}
+  gBusy=true;setSync('Syncing…');
+  try{const t=await gToken(interactive),H={Authorization:'Bearer '+t},api='https://www.googleapis.com';
+    if(!gFile){const r=await fetch(`${api}/drive/v3/files?q=${encodeURIComponent(`name='${GFILE}' and trashed=false`)}&fields=files(id)&orderBy=modifiedTime desc`,{headers:H});if(!r.ok)throw new Error('list '+r.status);gFile=(await r.json()).files?.[0]?.id||null}
+    let remote={};if(gFile){const r=await fetch(`${api}/drive/v3/files/${gFile}?alt=media`,{headers:H});if(r.ok){try{remote=(await r.json()).docs||{}}catch(e){}}}
+    const local=allLocal(),merged={...remote};let upR=!gFile,upL=false;
+    for(const k in local){const r=remote[k];if(!r||(local[k].u||0)>(r.u||0)){merged[k]=local[k];upR=true}}
+    for(const k in remote){const l=local[k];if(!l||(remote[k].u||0)>(l.u||0)){applyLocal(k,remote[k]);upL=true}}
+    if(upR){const body=JSON.stringify({v:1,app:'Desert Glass',docs:merged});
+      if(gFile){const r=await fetch(`${api}/upload/drive/v3/files/${gFile}?uploadType=media`,{method:'PATCH',headers:{...H,'Content-Type':'application/json'},body});if(!r.ok)throw new Error('save '+r.status)}
+      else{const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name:GFILE,mimeType:'application/json'})],{type:'application/json'}));fd.append('file',new Blob([body],{type:'application/json'}));
+        const r=await fetch(`${api}/upload/drive/v3/files?uploadType=multipart&fields=id`,{method:'POST',headers:H,body:fd});if(!r.ok)throw new Error('create '+r.status);gFile=(await r.json()).id}}
+    setSync('Synced '+hm(Date.now()));if(upL&&sheet.hidden)render();
+  }catch(e){if(e&&e.status===401||/40[13]/.test(String(e&&e.message)))gTok=null;setSync(interactive?'Sync failed — tap to retry':'Tap to sync',true)}
+  gBusy=false;if(gDirty){gDirty=false;setTimeout(()=>gSync(false),1500)}
+}
 
 /* ---------- tasks ---------- */
 const task=id=>meta.tasks.find(t=>t.id===id);
@@ -306,8 +342,15 @@ function settings(focus,after){const ts=clone(live().filter(t=>!t.del)),cs=clone
   <div class="chips" id="zr">${rowsZ()}</div><div class="trow" style="grid-template-columns:minmax(0,1fr) auto"><input type="text" id="zn" placeholder="Add a cause, e.g. Kids"><button class="ghost" id="addz">Add</button></div>
   <div class="sh">Check-ins</div>
   <label>Ask “still on it?” after<select id="ci">${[15,30,45,60,90,0].map(v=>`<option value="${v}"${meta.checkin===v?' selected':''}>${v?v+' minutes':'Never'}</option>`).join('')}</select></label>
-  <p class="note">${mode==='db'?'Synced privately to your Claude account — open this page on any device.':'Saving on this device only (sync wasn’t available).'}</p>
-  <div class="row"><button class="ghost" id="cp">Copy my data</button><button class="pri" id="ok">Done</button></div>`,p=>{
+  <div class="sh">Sync & backup</div>
+  ${mode==='db'?'<p class="note">Synced privately to your Claude account — open this page on any device.</p>':`
+  <p class="note">Syncs through a file in your Google Drive (<b>${GFILE}</b>), like Citrine. Connect once on each device.</p>
+  ${GOOGLE_CLIENT_ID?'':`<label>Google OAuth client ID<input type="text" id="gci" value="${esc(gcid())}" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off"></label>`}
+  <div class="row"><button class="ghost" id="gcon">${gOn()?'Sync now':'Connect Google Drive'}</button>${gOn()?'<button class="ghost danger" id="goff">Disconnect</button>':''}</div>
+  <p class="note" id="gst">${gOn()?esc(syncTxt):'Not connected — saving on this device only.'}</p>`}
+  <div class="row"><button class="ghost" id="cp">Copy my data</button><button class="ghost" id="imp">Import data</button></div>
+  <div id="impw" class="czw" hidden><textarea id="impt" rows="4" style="width:100%;font:14px/1.4 monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink)" placeholder="Paste data copied from another copy of Desert Glass"></textarea><button class="pri" id="impok">Import</button></div>
+  <div class="row"><button class="pri" id="ok">Done</button></div>`,p=>{
     const tr=p.querySelector('#tr'),cr=p.querySelector('#cr'),zr=p.querySelector('#zr');
     const sync=()=>{tr.querySelectorAll('[data-n]').forEach(i=>ts[i.dataset.n].n=i.value);tr.querySelectorAll('[data-k]').forEach(s=>ts[s.dataset.k].cat=s.value||undefined);cr.querySelectorAll('[data-cn]').forEach(i=>cs[i.dataset.cn].n=i.value)};
     tr.addEventListener('click',e=>{const c=e.target.closest('[data-c]'),x=e.target.closest('[data-x]');if(!c&&!x)return;sync();
@@ -317,7 +360,18 @@ function settings(focus,after){const ts=clone(live().filter(t=>!t.del)),cs=clone
     p.querySelector('#addz').onclick=()=>{const i=p.querySelector('#zn'),v=i.value.trim();if(v&&!cz.includes(v))cz.push(v);i.value='';zr.innerHTML=rowsZ()};
     p.querySelector('#addc').onclick=()=>{sync();cs.push({id:rid(),n:'New category'});cr.innerHTML=rowsC();tr.innerHTML=rowsT();const ins=cr.querySelectorAll('input');ins[ins.length-1].select()};
     p.querySelector('#add').onclick=()=>{sync();ts.push({id:rid(),n:'New task',c:PAL[ts.length%PAL.length]});tr.innerHTML=rowsT();const ins=tr.querySelectorAll('input');ins[ins.length-1].select()};
-    p.querySelector('#cp').onclick=async e=>{try{await navigator.clipboard.writeText(JSON.stringify({meta,days}));e.target.textContent='Copied'}catch(_){e.target.textContent='Copy blocked here'}};
+    p.querySelector('#cp').onclick=async e=>{const b=e.target;b.textContent='Gathering…';
+      const ks=[...Array(120)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-i);return key(d)});await Promise.all(ks.map(getDay));
+      const out={};Object.entries(days).forEach(([k,v])=>{if(v.entries.length||v.wake!=null)out[k]=v});const txt=JSON.stringify({meta,days:out});
+      try{await navigator.clipboard.writeText(txt);b.textContent='Copied'}catch(_){b.textContent='Select & copy below';const w=p.querySelector('#impw'),t=p.querySelector('#impt');w.hidden=false;t.value=txt;t.select()}};
+    p.querySelector('#imp').onclick=()=>{const w=p.querySelector('#impw');w.hidden=false;const t=p.querySelector('#impt');t.value='';t.focus()};
+    p.querySelector('#impok').onclick=()=>{let o;try{o=JSON.parse(p.querySelector('#impt').value)}catch(_){return p.querySelector('#impt').value='That doesn’t look like Desert Glass data.'}
+      if(o.meta&&Array.isArray(o.meta.tasks)){meta=Object.assign(meta,o.meta);migrate();saveMeta()}
+      let n=0;Object.entries(o.days||{}).forEach(([k,v])=>{if(v&&Array.isArray(v.entries)){days[k]=v;saveDay(k);n++}});
+      closeSheet();render();showToast(`<span>Imported ${n} day${n===1?'':'s'}.</span>`)};
+    const gcon=p.querySelector('#gcon');if(gcon)gcon.onclick=async()=>{const gi=p.querySelector('#gci');if(gi){const v=gi.value.trim();if(!v){p.querySelector('#gst').textContent='Paste your client ID first.';return}ls('ta:gcid',v)}
+      p.querySelector('#gst').textContent='Connecting…';await gSync(true);p.querySelector('#gst').textContent=syncTxt;if(gOn())gcon.textContent='Sync now'};
+    const goff=p.querySelector('#goff');if(goff)goff.onclick=()=>{ls('ta:gon',null);gTok=null;gFile=null;setSync('Tap to sync');p.querySelector('#gst').textContent='Disconnected — saving on this device only.';goff.remove();gcon.textContent='Connect Google Drive'};
     p.querySelector('#ok').onclick=()=>{sync();const keep=new Set(ts.map(t=>t.id));
       meta.tasks.forEach(t=>{if(!keep.has(t.id))t.del=1});
       ts.forEach(t=>{const o=task(t.id);t.n=t.n.trim()||'Untitled';if(o)Object.assign(o,{n:t.n,c:t.c,cat:t.cat,del:undefined});else meta.tasks.push(t)});
@@ -330,7 +384,7 @@ function settings(focus,after){const ts=clone(live().filter(t=>!t.del)),cs=clone
 function renderNow(){
   const k=today();if(!days[k]){getDay(k).then(render);return}
   const d=days[k],r=meta.running,now=Date.now(),st=stats(k);
-  let h=`<header class="top"><div><div class="brand">Desert Glass</div><div class="date">${fromKey(k).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</div><button class="link" data-act="wake">${d.wake!=null?'Day started '+hm(fromKey(k).getTime()+d.wake*6e4):'Set when your day started'}</button></div><button class="icon" data-act="settings" aria-label="Tasks and settings">⚙︎</button></header>`;
+  let h=`<header class="top"><div><div class="brand">Desert Glass</div><div class="date">${fromKey(k).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</div><button class="link" data-act="wake">${d.wake!=null?'Day started '+hm(fromKey(k).getTime()+d.wake*6e4):'Set when your day started'}</button></div><div style="display:flex;gap:8px;align-items:center">${mode!=='db'&&gcid()?`<button class="sync${syncBad?' bad':''}" id="sy" data-act="sync">${esc(syncTxt)}</button>`:''}<button class="icon" data-act="settings" aria-label="Tasks and settings">⚙︎</button></div></header>`;
   if(r&&meta.checkin&&now-r.c>meta.checkin*6e4)h+=`<div class="banner"><b>Still on ${esc(tn(r.t))}?</b><span>Last confirmed ${hm(r.c)} · ${dur(now-r.c)} ago</span><div class="row"><button data-act="still">Yes, still</button><button data-act="switched">No, I switched…</button></div></div>`;
   if(r)h+=`<section class="cur" style="--c:${tc(r.t)}"><div class="lbl"><i></i>${esc(tn(r.t))}</div><div id="el" class="big">${clock(now-r.s)}</div><button class="link" data-act="editrun">since ${hm(r.s)} · edit</button>${modeSeg(r.m)}<input type="text" id="mn" class="mnote" value="${esc(r.mn||'')}" placeholder="Multitasking with what? e.g. TV + email"${r.m==='multi'?'':' hidden'}></section>`;
   else{const s=untrackedSince();
@@ -403,6 +457,7 @@ main.addEventListener('click',e=>{const sb=e.target.closest('#mseg [data-m]');
   else if(a==='editrun')editRunning();
   else if(a==='settings')settings();
   else if(a==='cats')settings('cats');
+  else if(a==='sync')gSync(true);
   else if(a==='cause')causeSheet(dayKey,b.dataset.id);
   else if(a==='by'){totBy=b.dataset.v;render()}
   else if(a==='wake')editWake(view==='day'?dayKey:today());
@@ -416,7 +471,7 @@ setInterval(()=>{if(view!=='now'||!sheet.hidden)return;const r=meta.running,now=
   if(r&&meta.checkin&&now-r.c>meta.checkin*6e4&&!$('.banner'))return renderNow();
   if(el){if(r)el.textContent=clock(now-r.s);else{const s=untrackedSince();if(s)el.textContent=clock(now-s)}}},1000);
 document.addEventListener('visibilitychange',async()=>{if(document.hidden||!sheet.hidden)return;
-  if(mode==='db'&&!Object.values(busy).some(Boolean)){const m=await load('meta');if(m&&Array.isArray(m.tasks)){meta=Object.assign(meta,m);migrate()}delete days[today()];await getDay(today())}render()});
+  if(mode==='db'&&!Object.values(busy).some(Boolean)){const m=await load('meta');if(m&&Array.isArray(m.tasks)){meta=Object.assign(meta,m);migrate()}delete days[today()];await getDay(today())}render();if(gOn())gSync(false)});
 
 /* ---------- start ---------- */
 (async()=>{
@@ -426,7 +481,7 @@ document.addEventListener('visibilitychange',async()=>{if(document.hidden||!shee
       if(db){const u=await Promise.race([window.claude.use('user'),to]);uid=u&&await u.id();if(uid)mode='db'}}}catch(e){mode='local'}
   const m=await load('meta');if(m&&Array.isArray(m.tasks)&&m.tasks.length)meta=Object.assign(meta,m);
   if(!meta.tasks.length)meta.tasks=DEF.map((n,i)=>({id:rid(),n,c:PAL[i]}));migrate();
-  await getDay(today());render();
+  await getDay(today());render();if(gOn())gSync(false);
 })();
 }
 </script>
