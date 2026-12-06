@@ -110,6 +110,9 @@ h2{font-weight:800;font-stretch:112%;font-size:15px;margin:26px 0 8px;padding-to
 .mnote{margin-top:8px}.mnote[hidden]{display:none}
 .czw{display:grid;gap:8px}.czw[hidden]{display:none}
 .chip.add{border-style:dashed;color:var(--mut)}
+.bedb{border-color:var(--glass)!important;color:var(--glass)}
+.sleep{margin:8px 0 0}
+.bedl{position:absolute;left:3.2em;right:0;border-top:2px dashed var(--glass);z-index:4;pointer-events:none}.bedl span{position:absolute;right:0;top:-18px;font-size:11px;font-weight:700;color:var(--glass);background:var(--bg);padding:0 4px}
 .pk{display:grid;gap:8px}.pks{min-height:44px;font-size:16px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--soft);width:100%}
 .pkl{font-size:12px;font-weight:700;color:var(--mut);margin-top:6px}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
@@ -259,16 +262,17 @@ function lanes(list){const out=new Map();let cl=[],end=-1;
 function calHtml(k,st){
   const base=fromKey(k).getTime(),isT=k===today(),evs=gcalOn()?(gEvents[k]||[]):[];
   const s0=Math.min(st.start,...evs.map(e=>e.s)),e0=Math.max(st.end,...evs.map(e=>e.e));
-  const h0=Math.max(0,Math.floor((s0-base)/36e5)),h1=Math.min(24,Math.max(h0+1,Math.ceil((e0-base)/36e5)+(isT?1:0)));
+  const h0=Math.max(0,Math.floor((s0-base)/36e5)),h1=Math.min(30,Math.max(h0+1,Math.ceil((e0-base)/36e5)+(isT?1:0)));
   const T0=base+h0*36e5,y=ms=>(ms-T0)/6e4*PPM,H=(h1-h0)*60*PPM,right=evs.length?'30%':'0px';
   let h=`<div class="cal" id="cal" data-k="${k}" data-t0="${T0}" style="height:${H}px;--rw:${right}">`;
-  for(let i=h0;i<=h1;i++)h+=`<div class="hr" style="top:${(i-h0)*60*PPM}px"><span>${i===24?'12 am':(i%12||12)+(i<12?' am':' pm')}</span></div>`;
+  for(let i=h0;i<=h1;i++)h+=`<div class="hr" style="top:${(i-h0)*60*PPM}px"><span>${(i%24%12||12)+(i%24<12?' am':' pm')}</span></div>`;
   st.out.filter(x=>x.gap).forEach(x=>{h+=`<button class="cgap" data-act="fill" data-s="${x.s}" data-e="${x.e}" style="top:${y(x.s)}px;height:${Math.max(18,y(x.e)-y(x.s))}px"><span>Unaccounted · ${dur(x.e-x.s)} · tap to fill</span></button>`});
   const L=lanes(st.list);
   st.list.forEach(x=>{const ln=L.get(x),ht=Math.max(22,y(x.e)-y(x.s));
     h+=`<div class="blk${x.run?' run':''}${task(x.t)?.gen?' gen':''}${ln.n>1?' ov':''}${ht<44?' sm':''}" data-id="${x.id}" style="top:${y(x.s)}px;height:${ht}px;--i:${ln.i};--n:${ln.n};--c:${tc(x.t)}">${x.run?'':'<div class="hT" aria-hidden="true"></div>'}<div class="bn">${esc(tn(x.t))}${x.m==='multi'?' ⇄':''}</div><div class="bt">${hm(x.s)}–${x.run?'now':hm(x.e)} · ${dur(x.e-x.s)}</div>${x.run?'':'<div class="hB" aria-hidden="true"></div>'}</div>`});
   evs.forEach(ev=>{h+=`<button class="cev" data-act="logev" data-s="${ev.s}" data-e="${ev.e}" data-n="${esc(ev.n)}" style="top:${y(ev.s)}px;height:${Math.max(22,y(ev.e)-y(ev.s))}px"><b>${esc(ev.n)}</b><span>${hm(ev.s)}</span></button>`});
-  if(isT)h+=`<div class="nowl" style="top:${y(Date.now())}px"></div>`;
+  if(dayOf(k).bed)h+=`<div class="bedl" style="top:${y(dayOf(k).bed)}px"><span>Bed ${hm(dayOf(k).bed)}</span></div>`;
+  if(isT&&!dayOf(k).bed)h+=`<div class="nowl" style="top:${y(Date.now())}px"></div>`;
   return h+'</div>';
 }
 function bindCal(){const cal=document.getElementById('cal');if(!cal)return;const k=cal.dataset.k,base=fromKey(k).getTime();
@@ -282,7 +286,7 @@ function bindCal(){const cal=document.getElementById('cal');if(!cal)return;const
     else if(!mouse)drag.timer=setTimeout(()=>{if(drag&&!drag.moved){drag.active=true;b.classList.add('lift');try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}}},280)});
   cal.addEventListener('pointermove',e=>{if(!drag)return;const dy=e.clientY-drag.y0;
     if(!drag.active){if(drag.mouse&&Math.abs(dy)>4){drag.active=true;drag.b.classList.add('lift')}else{if(Math.abs(dy)>8){clearTimeout(drag.timer);drag=null}return}}
-    if(Math.abs(dy)>3)drag.moved=true;const dm=Math.round(dy/PPM/5)*5*6e4,lim=k===today()?Date.now():base+864e5;
+    if(Math.abs(dy)>3)drag.moved=true;const dm=Math.round(dy/PPM/5)*5*6e4,lim=Math.min(Date.now(),Math.max(base+864e5,dayOf(k).bed||0));
     let s=drag.s0,en=drag.e0;
     if(drag.kind==='move'){s+=dm;en+=dm;if(s<base){en+=base-s;s=base}if(en>lim){s-=en-lim;en=lim}}
     else if(drag.kind==='top')s=Math.min(Math.max(base,s+dm),en-5*6e4);
@@ -349,7 +353,7 @@ function blocks(k){
   list.sort((a,b)=>a.s-b.s);
   const start=d.wake!=null?base+d.wake*6e4:(list[0]?.s??null);
   if(start==null)return{out:[],list,start:null,end:null};
-  const end=isT?now:Math.max(start,...list.map(x=>x.e));
+  const end=d.bed?Math.max(d.bed,...list.map(x=>x.e)):isT?now:Math.max(start,...list.map(x=>x.e));
   const out=[];let cur=start;
   for(const b of list){if(b.s-cur>=6e4)out.push({gap:1,s:cur,e:b.s});out.push(b);cur=Math.max(cur,b.e)}
   if(end-cur>=6e4)out.push({gap:1,s:cur,e:end});
@@ -363,7 +367,27 @@ function stats(k){
   b.list.forEach((x,i)=>{if(i&&x.t!==b.list[i-1].t)sw++});
   return{...b,by,byc,bys,tracked,gap,sw,drift,int,longest,foc,mul};
 }
-function untrackedSince(){const k=today(),b=blocks(k);if(meta.running)return null;return b.list.length?Math.max(...b.list.map(x=>x.e)):b.start}
+function untrackedSince(){const k=today(),b=blocks(k);if(meta.running||bedNow())return null;return b.list.length?Math.max(...b.list.map(x=>x.e)):b.start}
+const prevK=k=>{const d=fromKey(k);d.setDate(d.getDate()-1);return key(d)};
+const nextK=k=>{const d=fromKey(k);d.setDate(d.getDate()+1);return key(d)};
+function bedDayKey(){const n=new Date(),k=today(),y=prevK(k),dy=days[y];return n.getHours()<5&&dy&&(dy.wake!=null||dy.entries.length)?y:k}
+function bedNow(){const k=bedDayKey(),d=days[k];return d&&d.bed&&d.bed<=Date.now()?{k,t:d.bed}:null}
+function slept(k){const d=dayOf(k),p=days[prevK(k)];if(d.wake==null||!p||!p.bed)return 0;const m=fromKey(k).getTime()+d.wake*6e4-p.bed;return m>0&&m<20*36e5?m:0}
+const bedTv=(k,ms)=>tv(ms);
+const parseBed=(k,v)=>{let t=parseT(k,v);if(+v.split(':')[0]<5)t+=864e5;return t};
+async function goToBed(){const k=bedDayKey();await getDay(k);const d=days[k];
+  openSheet(`<h3>Going to bed</h3><p class="note">Ends your day. Whatever's running stops at this time, and nothing after it counts as unaccounted.</p>
+  <label>Bedtime<input type="time" id="bt" value="${tv(d.bed||Date.now())}"></label><p class="err" id="er"></p>
+  <div class="row">${d.bed?'<button class="ghost danger" id="clr">Clear bedtime</button>':''}<button class="ghost" id="cx">Cancel</button><button class="pri" id="ok">Good night</button></div>`,p=>{
+    p.querySelector('#cx').onclick=closeSheet;
+    const c=p.querySelector('#clr');if(c)c.onclick=()=>{delete d.bed;saveDay(k);closeSheet();render()};
+    p.querySelector('#ok').onclick=async()=>{let t=parseBed(k,p.querySelector('#bt').value);if(Math.floor(t/6e4)===Math.floor(Date.now()/6e4))t=Date.now();if(t>Date.now()+6e4)return p.querySelector('#er').textContent='Bedtime can’t be in the future.';
+      if(meta.running){const r=meta.running;if(t<=r.s)return p.querySelector('#er').textContent=`${tn(r.t)} started after that. Pick a later time.`;await switchTo(null,t)}
+      d.bed=t;saveDay(k);closeSheet();hideToast();render()}})}
+function editBed(k){const d=dayOf(k);
+  openSheet(`<h3>Bedtime</h3><p class="note">Times before 5 am count as after midnight.</p><input type="time" id="bt" value="${d.bed?tv(d.bed):'23:00'}"><div class="row">${d.bed?'<button class="ghost danger" id="clr">Clear</button>':''}<button class="ghost" id="cx">Cancel</button><button class="pri" id="ok">Save</button></div>`,p=>{
+    p.querySelector('#cx').onclick=closeSheet;const c=p.querySelector('#clr');if(c)c.onclick=async()=>{const dd=await getDay(k);delete dd.bed;saveDay(k);closeSheet();render()};
+    p.querySelector('#ok').onclick=async()=>{const dd=await getDay(k);dd.bed=parseBed(k,p.querySelector('#bt').value);saveDay(k);closeSheet();render()}})}
 
 /* ---------- actions ---------- */
 async function switchTo(tid,at=Date.now()){
@@ -373,6 +397,7 @@ async function switchTo(tid,at=Date.now()){
     const end=Math.min(Math.max(at,r.s),Date.now());
     if(end-r.s>=15e3){const e={id:rid(),t:r.t,s:r.s,e:end,m:r.m,mn:r.mn};d.entries.push(e);d.entries.sort((a,b)=>a.s-b.s);saveDay(k);ended={k,id:e.id,t:r.t,ms:end-r.s}}}
   else undo={meta:clone(meta)};
+  if(tid){const bk=bedDayKey(),bd=days[bk];if(bd&&bd.bed&&at>bd.bed){delete bd.bed;saveDay(bk)}}
   meta.running=tid?{t:tid,s:at,c:at}:null;bump(tid);saveMeta();render();
   if(ended)showToast(`<span>Left <b>${esc(tn(ended.t))}</b> after ${dur(ended.ms)}. Why?</span><div class="row">${Object.entries(REASONS).map(([v,l])=>`<button data-r="${v}">${l}</button>`).join('')}<button data-r="undo">Undo</button></div>`,ended);
   else if(tid)showToast(`<span>Tracking <b>${esc(tn(tid))}</b>.</span><div class="row"><button data-r="undo">Undo</button></div>`);
@@ -578,6 +603,7 @@ function renderNow(){
   let h=`<header class="top"><div><div class="brand">Desert Glass</div><div class="date">${fromKey(k).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</div><button class="link" data-act="wake">${d.wake!=null?'Day started '+hm(fromKey(k).getTime()+d.wake*6e4):'Set when your day started'}</button></div><div style="display:flex;gap:8px;align-items:center">${mode!=='db'&&gcid()?`<button class="sync${syncBad?' bad':''}" id="sy" data-act="sync">${esc(syncTxt)}</button>`:''}<button class="icon" data-act="settings" aria-label="Tasks and settings">⚙︎</button></div></header>`;
   if(r&&meta.checkin&&now-r.c>meta.checkin*6e4)h+=`<div class="banner"><b>Still on ${esc(tn(r.t))}?</b><span>Last confirmed ${hm(r.c)} · ${dur(now-r.c)} ago</span><div class="row"><button data-act="still">Yes, still</button><button data-act="switched">No, I switched…</button></div></div>`;
   if(r)h+=`<section class="cur" style="--c:${tc(r.t)}"><div class="lbl"><i></i>${esc(tn(r.t))}</div><div id="el" class="big">${clock(now-r.s)}</div><button class="link" data-act="editrun">since ${hm(r.s)} · edit</button>${modeSeg(r.m)}<input type="text" id="mn" class="mnote" value="${esc(r.mn||'')}" placeholder="Multitasking with what? e.g. TV + email"${r.m==='multi'?'':' hidden'}></section>`;
+  else if(bedNow()){const b=bedNow();h+=`<section class="cur"><div class="lbl">Day ended</div><div class="big" style="color:var(--glass)">${hm(b.t).replace(/\u202f(am|pm)/,'')}<small style="font-size:.35em"> ${hm(b.t).slice(-2)}</small></div><div class="sub">Good night. Tap any task if you're still up. <button class="link" data-act="bed">edit bedtime</button></div></section>`}
   else{const s=untrackedSince();
     h+=`<section class="cur"><div class="lbl">Nothing running</div><div id="el" class="big${s?' red':''}">${s?clock(now-s):'0:00'}</div><div class="sub">${s?`untracked since ${hm(s)} · <button class="link" data-act="fillnow">fill it in</button>`:'Tap what you’re doing to start the clock.'}</div></section>`;
     if(d.wake==null&&!d.entries.length)h+=`<div class="card"><b>When did you start your day?</b><span class="sub">Set it and the whole morning shows up — gaps included — so you can fill in where it went.</span><button class="pri" data-act="wake">Set start time</button></div>`}
@@ -585,17 +611,18 @@ function renderNow(){
   const btn=t=>`<button class="task${r&&r.t===t.id?' on':''}" style="--c:${tc(t.id)}" data-act="go" data-id="${t.id}"><i></i><span>${esc(tn(t.id))}</span></button>`;
   h+=`<div class="pkl" style="margin-top:20px">Quick switch</div><div class="grid" style="margin-top:6px">${rec.slice(0,6).map(id=>btn(task(id))).join('')}</div>
   <div class="pkl" style="margin-top:16px">Everything else</div><div class="tiles">${groupTasks().map(tileH).join('').replace(/class="tile"/g,'class="tile" data-act="pickcat"')}<button class="tile srch" data-act="pickcat" data-cat=""><b>Search…</b></button></div>
-  <div class="row2">${r?'<button class="ghost" data-act="stop">Stop tracking</button>':''}</div>
+  <div class="row2">${r?'<button class="ghost" data-act="stop">Stop tracking</button>':''}${bedNow()?'':'<button class="ghost bedb" data-act="bed">Going to bed</button>'}</div>
   <div class="mini"><div><b>${dur(st.tracked)}</b><span>tracked today</span></div><div><b class="red">${dur(st.gap)}</b><span>unaccounted</span></div><div><b>${st.sw}</b><span>switches</span></div></div>`;
   main.innerHTML=h;
 }
 function stripHtml(out){return out.map(x=>`<span class="${x.gap?'g':''}" style="flex:${Math.max(1,(x.e-x.s)/6e4)} 0 0;--c:${x.gap?'transparent':tc(x.t)}"></span>`).join('')}
 async function renderDay(){
-  const k=dayKey;await getDay(k);if(view!=='day')return;
+  const k=dayKey;await Promise.all([getDay(k),getDay(prevK(k))]);if(view!=='day')return;
   const st=stats(k),isT=k===today();
   let h=`<header class="top nav"><button data-act="prev" aria-label="Previous day">‹</button><div style="text-align:center"><div class="date">${isT?'Today':fromKey(k).toLocaleDateString(undefined,{weekday:'long'})}</div><div class="sub">${fromKey(k).toLocaleDateString(undefined,{month:'long',day:'numeric'})}</div></div><button data-act="next" aria-label="Next day"${isT?' disabled':''}>›</button></header>`;
   if(st.start==null){main.innerHTML=h+`<p class="empty">Nothing logged this day.</p><button class="ghost" data-act="wake">Set when the day started</button>`;return}
-  h+=`<div class="strip">${stripHtml(st.out)}</div><div class="ends"><span>${hm(st.start)}</span><span>${isT?'now':hm(st.end)}</span></div>
+  h+=`<div class="strip">${stripHtml(st.out)}</div><div class="ends"><span>${hm(st.start)}</span><span>${dayOf(k).bed?'bed '+hm(dayOf(k).bed):isT?'now':hm(st.end)}</span></div>
+  ${slept(k)||dayOf(k).bed?`<p class="sub sleep">${slept(k)?`Slept ${dur(slept(k))} (bed ${hm(days[prevK(k)].bed)}, up ${hm(fromKey(k).getTime()+dayOf(k).wake*6e4)})`:''}${slept(k)&&dayOf(k).bed?' · ':''}${dayOf(k).bed?`Bedtime ${hm(dayOf(k).bed)}`:''}</p>`:''}
   <div class="mini"><div><b>${dur(st.tracked)}</b><span>tracked</span></div><div><b class="red">${dur(st.gap)}</b><span>unaccounted</span></div><div><b>${st.sw}</b><span>switches${st.tracked>36e5?' · '+(st.sw/(st.tracked/36e5)).toFixed(1)+'/hr':''}</span></div></div>`;
   const rv=st.list.filter(x=>!x.run&&(x.r==='int'||x.r==='drift')&&!x.cz);
   const nd=st.list.filter(x=>!x.run&&task(x.t)?.gen);
@@ -607,7 +634,7 @@ async function renderDay(){
   else h+=`<h2>Timeline${tog}</h2>${st.out.map(x=>x.gap
     ?`<button class="tl gap" data-act="fill" data-s="${x.s}" data-e="${x.e}"><span class="t">${hm(x.s)}</span><span class="bar"></span><span class="nm">Unaccounted<em>tap to fill in</em></span><span class="d">${dur(x.e-x.s)}</span></button>`
     :`<button class="tl" style="--c:${tc(x.t)}" data-act="${x.run?'editrun':'edit'}" data-id="${x.id}"><span class="t">${hm(x.s)}</span><span class="bar"></span><span class="nm">${esc(tn(x.t))}${x.run?'<em>running now</em>':noteLine(x)?`<em>${noteLine(x)}</em>`:''}</span><span class="d">${dur(x.e-x.s)}</span></button>`).join('')}`;
-  h+=`<div class="row2"><button class="ghost" data-act="add">+ Add a block</button><button class="ghost" data-act="wake">Day start</button></div>`;
+  h+=`<div class="row2"><button class="ghost" data-act="add">+ Add a block</button><button class="ghost" data-act="wake">Day start</button><button class="ghost" data-act="bedday">Bedtime</button></div>`;
   const src=totBy==='cat'?st.byc:totBy==='sub'?st.bys:st.by,tot=Object.entries(src);if(st.gap)tot.push(['gap',st.gap]);tot.sort((a,b)=>b[1]-a[1]);const mx=Math.max(1,...tot.map(x=>x[1]));
   const nm=t=>t==='gap'?'Unaccounted':totBy!=='task'?esc(t==='_'?'Other':catN(t)):esc(tn(t)),col=t=>t==='gap'?'':totBy!=='task'?(t==='_'?'#888':catC(cat(t)?.p||t)):tc(t);
   h+=`<h2>Where it went<span class="togl"><button data-act="by" data-v="task" class="${totBy==='task'?'on':''}">Task</button><button data-act="by" data-v="sub" class="${totBy==='sub'?'on':''}">Subcategory</button><button data-act="by" data-v="cat" class="${totBy==='cat'?'on':''}">Category</button></span></h2>${tot.map(([t,m])=>`<div class="tot"><span${t==='gap'?' class="red"':''}>${nm(t)}</span><div class="tb"><i class="${t==='gap'?'g':''}" style="width:${m/mx*100}%;background:${col(t)}"></i></div><b>${dur(m)}</b></div>`).join('')}`;
@@ -620,6 +647,7 @@ async function renderWeek(){
   const ks=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-i);return key(d)});
   await Promise.all(ks.map(getDay));if(view!=='week')return;
   const S=ks.map(k=>({k,...stats(k)}));const span=Math.max(1,...S.map(s=>s.start==null?0:s.end-s.start));
+  await Promise.all(ks.map(k=>getDay(prevK(k))));
   let G=0,T=0,W=0,MU=0,FO=0;const hr={},drifts={},causes={};
   S.forEach(s=>{G+=s.gap;T+=s.tracked;W+=s.sw;s.list.forEach((x,i)=>{if(i&&x.t!==s.list[i-1].t){const h=new Date(x.s).getHours();hr[h]=(hr[h]||0)+1}if(x.r==='drift')drifts[x.t]=(drifts[x.t]||0)+1;if(x.cz)causes[x.cz]=(causes[x.cz]||0)+1})});
   S.forEach(s=>{MU+=s.mul;FO+=s.foc});
@@ -631,6 +659,8 @@ async function renderWeek(){
   const dd=Object.entries(drifts).sort((a,b)=>b[1]-a[1])[0];if(dd)ins.push(`You drift away from <b>${esc(tn(dd[0]))}</b> most often (${dd[1]}×).`);
   const tc3=Object.entries(causes).sort((a,b)=>b[1]-a[1]).slice(0,3);if(tc3.length)ins.push(`Top things pulling you away: ${tc3.map(([c,n])=>`<b>${esc(c)}</b> (${n})`).join(', ')}.`);
   if(MU+FO>0)ins.push(`Of the time you marked, <b>${Math.round(MU/(MU+FO)*100)}%</b> was multitasking and ${Math.round(FO/(MU+FO)*100)}% full focus.`);
+  const beds=S.filter(s=>dayOf(s.k).bed).map(s=>{const m=(dayOf(s.k).bed-fromKey(s.k).getTime())/6e4;return m}),sl=S.map(s=>slept(s.k)).filter(Boolean);
+  if(beds.length){const avg=beds.reduce((a,b)=>a+b,0)/beds.length,t=fromKey(today()).getTime()+avg*6e4;ins.push(`Average bedtime <b>${hm(t)}</b>${sl.length?` · average sleep <b>${dur(sl.reduce((a,b)=>a+b,0)/sl.length)}</b>`:''} (${beds.length} night${beds.length>1?'s':''} logged).`)}
   if(T+G>0)ins.push(`<b>${Math.round(G/(T+G)*100)}%</b> of your logged days is unaccounted. Under 10% means the tracking is working.`);
   if(T>0&&W)ins.push(`Average block length: <b>${dur(T/(S.reduce((n,s)=>n+s.list.length,0)||1))}</b>.`);
   h+=`<h2>Patterns</h2><div class="ins">${ins.length?ins.map(x=>`<p>${x}</p>`).join(''):'<p>Track a few days and patterns show up here — when you switch most, what you drift from, and how much time goes missing.</p>'}</div>`;
@@ -656,6 +686,8 @@ main.addEventListener('click',e=>{const sb=e.target.closest('#mseg [data-m]');
   else if(a==='cats')settings('cats');
   else if(a==='pickcat'){const cid=b.dataset.cat;const open=()=>openSheet(`<h3>What are you doing now?</h3>${chips(meta.running?.t)}`,p=>{bindChips(p,id=>{closeSheet();switchTo(id)},open,cid||null);if(!cid)p.querySelector('.pks').focus()});open()}
   else if(a==='sync')gSync(true);
+  else if(a==='bed')goToBed();
+  else if(a==='bedday')editBed(dayKey);
   else if(a==='dm'){dayMode=b.dataset.v;ls('ta:dm',dayMode);render()}
   else if(a==='logev')editEntry(dayKey,null,{s:+b.dataset.s,e:+b.dataset.e,title:b.dataset.n});
   else if(a==='col'){const c=collapsed(),id=b.dataset.id,i=c.indexOf(id);i<0?c.push(id):c.splice(i,1);ls('ta:col',JSON.stringify(c));render()}
@@ -682,7 +714,7 @@ document.addEventListener('visibilitychange',async()=>{if(document.hidden||!shee
       if(db){const u=await Promise.race([window.claude.use('user'),to]);uid=u&&await u.id();if(uid)mode='db'}}}catch(e){mode='local'}
   const m=await load('meta');if(m&&Array.isArray(m.tasks)&&m.tasks.length)meta=Object.assign(meta,m);
   if(!meta.tasks.length)meta.tasks=DEF.map((n,i)=>({id:rid(),n,c:PAL[i]}));migrate();
-  await getDay(today());render();if(gOn())gSync(false);
+  await Promise.all([getDay(today()),getDay(prevK(today()))]);render();if(gOn())gSync(false);
 })();
 }
 </script>

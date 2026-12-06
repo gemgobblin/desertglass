@@ -17,6 +17,7 @@ Time usually disappears in the gaps between tasks: the quick phone check, the ha
 - **Full focus or multitasking.** Mark each block, and note what else you're doing (e.g. "TV + email").
 - **Why did you switch?** After each switch, tag it *Done*, *Interrupted* or *Drifted*. Undo is there if you mis-tap.
 - **What pulled you away?** For interruptions and drifts, pick a cause (phone notification, bored, felt stuck…) or type your own, either right away or later.
+- **Going to bed:** ends your day. The running task stops at your bedtime, and nothing after it counts as unaccounted. Tap any task if you get back up. Bedtime and sleep length (bedtime to the next morning's start) show in Day and Week.
 - **"Still on it?" check-in** when a block runs long. The interval is adjustable or can be turned off.
 - **Tasks grouped by category** (Work, Home, Self-care, Leisure, or your own).
 
